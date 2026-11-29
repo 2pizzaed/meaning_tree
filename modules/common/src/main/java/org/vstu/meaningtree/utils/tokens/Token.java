@@ -5,7 +5,7 @@ import org.vstu.meaningtree.utils.BytePosition;
 
 import java.io.Serializable;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicLong;
+import org.vstu.meaningtree.utils.IdCounter;
 
 public class Token implements Serializable {
     public final String value;
@@ -13,11 +13,10 @@ public class Token implements Serializable {
 
     public Token belongsTo = null;
 
-    protected static AtomicLong _id_generator = new AtomicLong();
-    protected static int idCounter = 0;
+    private static final IdCounter _id_generator = new IdCounter();
 
     protected Object assignedValue = null;
-    private long id = _id_generator.incrementAndGet();
+    private long id = _id_generator.next();
     protected BytePosition bytePos = null;
 
     public Token(String value, TokenType type) {
@@ -45,11 +44,23 @@ public class Token implements Serializable {
      */
     public static void resetIdCounter() {
         System.err.println("Warning! Node counter was reset. It may cause conflicts");
-        _id_generator = new AtomicLong();
+        _id_generator.reset(0);
     }
 
     public static void setupId(long startId) {
-        _id_generator = new AtomicLong(startId);
+        _id_generator.reset(startId);
+    }
+
+    /**
+     * Открывает для текущего потока собственный счётчик id токенов (см. {@link IdCounter}).
+     * Обязательно парный вызов {@link #exitThreadIdScope()} в {@code finally}.
+     */
+    public static void enterThreadIdScope(long startId) {
+        _id_generator.enterThreadScope(startId);
+    }
+
+    public static void exitThreadIdScope() {
+        _id_generator.exitThreadScope();
     }
 
     @Override

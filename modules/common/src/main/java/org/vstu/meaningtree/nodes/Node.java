@@ -12,15 +12,15 @@ import org.vstu.meaningtree.utils.ReplaceStatus;
 import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
+import org.vstu.meaningtree.utils.IdCounter;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 abstract public class Node implements Serializable, Cloneable, LabelAttachable, NodeIterable {
-    protected static AtomicLong _id_generator = new AtomicLong();
-    protected long _id = _id_generator.incrementAndGet();
+    private static final IdCounter _id_generator = new IdCounter();
+    protected long _id = _id_generator.next();
 
     /**
      * Внимание! После вызова этого метода, все новые узлы дерева начнут нумерацию своего id с нуля.
@@ -28,16 +28,28 @@ abstract public class Node implements Serializable, Cloneable, LabelAttachable, 
      */
     public static void resetIdCounter() {
         System.err.println("Warning! Node counter was reset. It may cause conflicts");
-        _id_generator = new AtomicLong();
+        _id_generator.reset(0);
     }
 
     public static void setupId(long startId) {
-        _id_generator = new AtomicLong(startId);
+        _id_generator.reset(startId);
     }
 
     /** Сохраняет уже выданные id при создании новых узлов для восстановленного дерева. */
     public static void advanceIdCounter(long minimum) {
-        _id_generator.accumulateAndGet(minimum, Math::max);
+        _id_generator.advance(minimum);
+    }
+
+    /**
+     * Открывает для текущего потока собственный счётчик id узлов (см. {@link IdCounter}).
+     * Обязательно парный вызов {@link #exitThreadIdScope()} в {@code finally}.
+     */
+    public static void enterThreadIdScope(long startId) {
+        _id_generator.enterThreadScope(startId);
+    }
+
+    public static void exitThreadIdScope() {
+        _id_generator.exitThreadScope();
     }
 
     @Override
@@ -129,7 +141,7 @@ abstract public class Node implements Serializable, Cloneable, LabelAttachable, 
             if (info == null || !visited.add(info.node())) {
                 continue;
             }
-            info.node()._id = _id_generator.incrementAndGet();
+            info.node()._id = _id_generator.next();
         }
         return clone;
     }

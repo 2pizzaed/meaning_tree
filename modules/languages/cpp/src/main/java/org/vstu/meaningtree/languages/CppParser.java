@@ -2410,7 +2410,10 @@ public class CppParser extends LanguageParser {
 
     @NotNull
     private Node fromTranslationUnit(@NotNull TSNode node) {
-        List<Node> nodes = new ArrayList<>();
+        // Через BodyConstructor, как тело любого блока: так объявления верхнего уровня попадают
+        // в таблицу областей по мере разбора. Без этого классы единицы трансляции в ней не
+        // значились вовсе, и иерархия наследования C++ оставалась пустой
+        BodyConstructor nodes = ctx.createNodeBody(false);
         Node entryPoint = null;
         for (TSNode currNode : namedMembers(node, 0)) {
             if (isSkippedDirective(currNode)) {
@@ -2423,12 +2426,12 @@ public class CppParser extends LanguageParser {
             ) {
                 entryPoint = n;
                 if (getConfigParameter("translationUnitMode").equalsValue("simple")) {
-                    n = new ProgramEntryPoint(List.of(functionDefinition.getBody().getNodes()), n);
-                    return n;
+                    nodes.getNodes();
+                    return new ProgramEntryPoint(List.of(functionDefinition.getBody().getNodes()), n);
                 }
             }
         }
-        return new ProgramEntryPoint(nodes, entryPoint);
+        return new ProgramEntryPoint(nodes.getNodes(), entryPoint);
     }
 
     @NotNull

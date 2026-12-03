@@ -1,8 +1,10 @@
 package org.vstu.meaningtree.utils.analysis;
 
 import org.vstu.meaningtree.MeaningTree;
+import org.vstu.meaningtree.iterators.utils.NodeInfo;
 import org.vstu.meaningtree.languages.LanguageBehavior;
 import org.vstu.meaningtree.languages.LanguageTranslator;
+import org.vstu.meaningtree.nodes.definitions.FunctionDefinition;
 import org.vstu.meaningtree.utils.analysis.expressions.ExpressionValueEvaluator;
 import org.vstu.meaningtree.utils.analysis.imports.ImportResolver;
 import org.vstu.meaningtree.utils.analysis.loops.LoopIterationAnalyzer;
@@ -82,6 +84,12 @@ public final class AnalysisPipeline {
         // повторный опрос транслятора этого не гарантирует и ничего не даёт взамен
         LanguageBehavior behavior = translator.getLanguageBehavior();
 
+        // Параметры функций разбор в таблицу не заносит, а всем проходам ниже нужны их типы
+        for (NodeInfo info : tree) {
+            if (info.node() instanceof FunctionDefinition function) {
+                scope.registerParameters(function);
+            }
+        }
         new OverrideResolver(tree, scope).resolve();
         new SymbolResolver(tree, scope).resolve();
         new OverloadIndexer(tree, scope, behavior.overloadSemantics()).index();

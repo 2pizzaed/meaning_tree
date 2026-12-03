@@ -120,6 +120,14 @@ public class ScopeTableElement implements Serializable {
         }
     }
 
+    /**
+     * Параметр функции — переменная области её тела. Уже заведённую в этой области запись
+     * (переприсваивание параметра в Python) не трогает: она точнее.
+     */
+    public void registerParameter(@NotNull SimpleIdentifier name, @NotNull Type type) {
+        variables.putIfAbsent(name, detachType(type));
+    }
+
     public void restoreVariable(@NotNull SimpleIdentifier name,
                                 @NotNull Type type,
                                 @Nullable VariableDeclaration declaration) {

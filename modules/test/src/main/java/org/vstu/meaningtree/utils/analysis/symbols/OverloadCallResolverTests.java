@@ -111,12 +111,11 @@ class OverloadCallResolverTests {
     }
 
     /**
-     * Тип аргумента не выведен — сравнивать нечего, и вызов остаётся несвязанным. Это пробел
-     * вывода типов, а не правило разрешения перегрузок: тот же вызов с литералом выбирает
-     * кандидата (см. {@link #prefersSmallerWideningConversion()}).
+     * Тип параметра функции известен в её теле: вызов с параметром ранжируется так же, как
+     * с литералом (см. {@link #prefersSmallerWideningConversion()}).
      */
     @Test
-    void leavesCallWithUninferredArgumentUnresolved() {
+    void usesParameterTypeOfTheEnclosingFunction() {
         MeaningTree tree = parse(new JavaTranslator(), """
                 public class Ov {
                     static int f(long a) { return 1; }
@@ -127,9 +126,9 @@ class OverloadCallResolverTests {
                 }
                 """);
 
-        for (Callable call : callsNamed(tree, "f")) {
-            assertNull(call.getResolvedDeclaration(), "тип value не выведен, ранжировать нечем");
-        }
+        FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
+        assertInstanceOf(IntType.class, declaration.getArguments().getFirst().getType(),
+                "должна выбраться перегрузка long, а не double");
     }
 
     /**

@@ -8,6 +8,7 @@ import org.vstu.meaningtree.nodes.Definition;
 import org.vstu.meaningtree.nodes.Node;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.*;
+import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.definitions.FunctionDefinition;
 import org.vstu.meaningtree.nodes.definitions.MethodDefinition;
@@ -401,6 +402,28 @@ public class ScopeTable implements Serializable {
 
     public boolean hasVariable(@NotNull SimpleIdentifier name) {
         return current.getVariableType(name) != null;
+    }
+
+    /**
+     * Заносит параметры функции в область её тела.
+     * <p>
+     * Разбор этого не делал ни в одном языке: тип параметра был неизвестен всюду, кроме
+     * {@code return}, а вызов метода у параметра-объекта не связывался с объявлением. Заносится
+     * и параметр неизвестного типа — иначе его имя нашлось бы во внешней области. Повторный
+     * вызов ничего не меняет.
+     */
+    public void registerParameters(@NotNull FunctionDefinition function) {
+        OptionalLong scopeId = function.getBody().getScopeId();
+        if (scopeId.isEmpty() || !scopes.containsKey(scopeId.getAsLong())) {
+            return;
+        }
+        ScopeTableElement body = scopes.get(scopeId.getAsLong());
+        for (DeclarationArgument argument : function.getDeclaration().getArguments()) {
+            if (argument.hasName()) {
+                body.registerParameter(argument.getName(),
+                        argument.getType() == null ? new UnknownType() : argument.getType());
+            }
+        }
     }
 
     @Nullable

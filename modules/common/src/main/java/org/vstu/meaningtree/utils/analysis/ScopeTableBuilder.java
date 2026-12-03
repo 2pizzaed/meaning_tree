@@ -4,6 +4,7 @@ import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.iterators.utils.NodeInfo;
 import org.vstu.meaningtree.languages.LanguageBehavior;
 import org.vstu.meaningtree.nodes.Node;
+import org.vstu.meaningtree.nodes.definitions.FunctionDefinition;
 import org.vstu.meaningtree.nodes.statements.CompoundStatement;
 import org.vstu.meaningtree.utils.scopes.ScopePolicy;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
@@ -80,6 +81,10 @@ public final class ScopeTableBuilder {
                 && policy.opensScope(body, info.parent() == null ? null : info.parent().node());
         if (entered) {
             scope.enter(info.node());
+            if (info.parent() != null && info.parent().node() instanceof FunctionDefinition function
+                    && function.getBody() == info.node()) {
+                scope.registerParameters(function);
+            }
         }
         for (NodeInfo child : childrenByParentId.getOrDefault(info.id(), List.of())) {
             visit(child, scope, childrenByParentId, policy);

@@ -14,7 +14,7 @@ import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Optional;
 
-/** Primitive conversion contexts defined by the Java language. */
+/** Primitive and boxing conversion contexts defined by the Java language. */
 public final class JavaTypeConversionSemantics implements TypeConversionSemantics {
     @Override
     public @NotNull Optional<ConversionCompatibility> overrideCompatibility(
@@ -27,25 +27,72 @@ public final class JavaTypeConversionSemantics implements TypeConversionSemantic
         if (!isPrimitive(source) || !isPrimitive(target)) {
             return Optional.empty();
         }
+        if (source.isBoxed() || target.isBoxed()) {
+            return Optional.of(boxingCompatibility(source, target, siteKind, value));
+        }
+        return Optional.of(primitiveCompatibility(source, target, kind, siteKind, value));
+    }
+
+    private ConversionCompatibility primitiveCompatibility(
+            Type source,
+            Type target,
+            ConversionKind kind,
+            @Nullable ConversionSiteKind siteKind,
+            @Nullable Expression value) {
         if (source.sameTypeAs(target)) {
-            return Optional.of(ConversionCompatibility.COMPATIBLE);
+            return ConversionCompatibility.COMPATIBLE;
         }
         if (source instanceof BooleanType || target instanceof BooleanType) {
-            return Optional.of(ConversionCompatibility.INCOMPATIBLE);
+            return ConversionCompatibility.INCOMPATIBLE;
         }
         if (source instanceof CharacterType && target instanceof CharacterType) {
-            return Optional.of(ConversionCompatibility.COMPATIBLE);
+            return ConversionCompatibility.COMPATIBLE;
         }
         if (!(source instanceof NumericType) || !(target instanceof NumericType)) {
-            return Optional.of(ConversionCompatibility.INCOMPATIBLE);
+            return ConversionCompatibility.INCOMPATIBLE;
         }
         if (kind == ConversionKind.EXPLICIT) {
-            return Optional.of(ConversionCompatibility.COMPATIBLE);
+            return ConversionCompatibility.COMPATIBLE;
         }
         if (isWideningNumericConversion(source, target)) {
-            return Optional.of(ConversionCompatibility.COMPATIBLE);
+            return ConversionCompatibility.COMPATIBLE;
         }
-        return Optional.of(verdict(isConstantNarrowing(source, target, siteKind, value)));
+        return verdict(isConstantNarrowing(source, target, siteKind, value));
+    }
+
+    /**
+     * Преобразования с упакованным примитивом (JLS 5.1.7, 5.1.8, 5.2, 5.5). Они строже
+     * примитивных и одинаковы для явного и неявного вида: приведение не открывает ни сужения
+     * распакованного значения, ни перехода между разными обёртками — {@code (Long) 1} и
+     * {@code (byte) integerObject} не компилируются.
+     * <ul>
+     *     <li>обёртка в обёртку — только та же самая;</li>
+     *     <li>распаковка — в тот же примитив или с последующим расширением;</li>
+     *     <li>упаковка — только из того же примитива, кроме константы, суженной при
+     *     присваивании до {@code Byte}, {@code Short} или {@code Character}.</li>
+     * </ul>
+     */
+    private ConversionCompatibility boxingCompatibility(
+            Type source,
+            Type target,
+            @Nullable ConversionSiteKind siteKind,
+            @Nullable Expression value) {
+        if (source.isBoxed() && target.isBoxed()) {
+            return verdict(source.sameTypeAs(target));
+        }
+        if (source.isBoxed()) {
+            Type unboxed = unboxed(source);
+            return verdict(unboxed.sameTypeAs(target) || isWideningNumericConversion(unboxed, target));
+        }
+        Type unboxedTarget = unboxed(target);
+        return verdict(source.sameTypeAs(unboxedTarget)
+                || isConstantNarrowing(source, unboxedTarget, siteKind, value));
+    }
+
+    private static Type unboxed(Type type) {
+        Type copy = type.clone();
+        copy.setBoxed(false);
+        return copy;
     }
 
     /**

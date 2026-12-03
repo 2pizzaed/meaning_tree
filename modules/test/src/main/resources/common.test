@@ -2655,6 +2655,28 @@ group: Functions
                 return first
 
 
+    case: FunctionWithBoxedTypes
+        main java:
+            public static Integer pick(Integer left, int right, Boolean flag) {
+                return left;
+            }
+
+        java:
+            public static Integer pick(Integer left, int right, Boolean flag) {
+                return left;
+            }
+
+        c++:
+            int pick(int left, int right, bool flag)
+            {
+                return left;
+            }
+
+        python:
+            def pick(left: int, right: int, flag: bool) -> int:
+                return left
+
+
 group: StructuresOOP
     case: ClassDefinitionWithOnlyFields
         python:

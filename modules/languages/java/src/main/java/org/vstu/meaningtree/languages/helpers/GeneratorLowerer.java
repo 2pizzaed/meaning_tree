@@ -36,7 +36,7 @@ import org.vstu.meaningtree.nodes.expressions.math.SubOp;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.MemberAccess;
 import org.vstu.meaningtree.nodes.expressions.other.Range;
-import org.vstu.meaningtree.nodes.interfaces.PrimitiveType;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.statements.CompoundStatement;
 import org.vstu.meaningtree.nodes.statements.ExpressionStatement;
 import org.vstu.meaningtree.nodes.statements.Loop;
@@ -53,7 +53,6 @@ import org.vstu.meaningtree.nodes.types.GenericInterface;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
-import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.nodes.types.user.Class;
 
 import java.util.ArrayList;
@@ -522,11 +521,14 @@ public final class GeneratorLowerer {
 
     /**
      * Тип элемента в позиции, где нужен объектный тип: параметр обобщённого типа и возврат
-     * метода протокола. Примитив заворачивается в ссылочный тип — языки, различающие примитив
-     * и объект, отрисовывают его типом-обёрткой.
+     * метода протокола. Примитив упаковывается и отрисовывается типом-обёрткой.
      */
     private static Type asObjectType(Type type) {
-        return type instanceof PrimitiveType ? new ReferenceType(type.clone()) : type.clone();
+        Type copy = type.clone();
+        if (copy instanceof ScalarType) {
+            copy.setBoxed(true);
+        }
+        return copy;
     }
 
     private static <T extends Node> T remapSyntheticTree(T node, Node origin) {

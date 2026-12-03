@@ -220,6 +220,7 @@ export interface ScopeNodeRef {
     repr_name?: string;
     is_const?: boolean;
     is_forward_reference?: boolean;
+    is_boxed?: boolean;
 
     /* Метаданные выражения (см. withNodeMetadata) */
     value_estimate?: ExpressionValueEstimate;
@@ -1171,6 +1172,8 @@ export interface GotoStatementNode extends NodeBase<"goto_statement"> {
 export interface TypeBase<T extends string> extends NodeBase<T> {
     is_const: boolean;
     is_forward_reference: boolean;
+    /** Упакованный примитив (`Integer` в Java); только у числовых и логического типов. */
+    is_boxed: boolean;
 }
 
 /** `size` — разрядность; `unsigned` присутствует только у `int_type`. */

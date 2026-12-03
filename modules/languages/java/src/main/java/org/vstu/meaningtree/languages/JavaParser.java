@@ -37,7 +37,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
 import org.vstu.meaningtree.nodes.interfaces.Generic;
-import org.vstu.meaningtree.nodes.interfaces.PrimitiveType;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.interfaces.HasVariableDeclaration;
 import org.vstu.meaningtree.nodes.io.PrintCommand;
 import org.vstu.meaningtree.nodes.io.PrintValues;
@@ -1181,13 +1181,14 @@ public class JavaParser extends LanguageParser {
     }
 
     /**
-     * Примитив в позиции параметра обобщённого типа заворачивается в ссылочный тип: языки,
-     * различающие примитив и объект, отрисовывают его типом-обёрткой.
+     * Примитив в позиции параметра обобщённого типа упаковывается: там допустим только объект.
      */
     private static Type asObjectType(Type type) {
-        return type instanceof PrimitiveType
-                ? new ReferenceType((Type) type.freshClone())
-                : (Type) type.freshClone();
+        Type copy = (Type) type.freshClone();
+        if (copy instanceof ScalarType) {
+            copy.setBoxed(true);
+        }
+        return copy;
     }
 
     private InterfaceDefinition fromInterfaceDeclarationTSNode(TSNode node) {
@@ -1572,23 +1573,20 @@ public class JavaParser extends LanguageParser {
                     // java.lang.String неизменяем: значение переприсвоить нельзя, переменную — можно
                     case "String" -> parsedType = new StringType(16, false, true, null);
                     case "Object", "var" -> parsedType = new UnknownType();
-                    case "Integer" -> parsedType = new IntType(32);
-                    case "Byte" -> parsedType = new IntType(8);
-                    case "Short" -> parsedType = new IntType(16);
-                    case "Long" -> parsedType =  new IntType(64);
-                    case "Float" -> parsedType = new FloatType(32);
-                    case "Double" -> parsedType = new FloatType(64);
-                    case "Boolean" -> parsedType = new BooleanType();
-                    case "Character" -> parsedType = new CharacterType(16);
                     default -> {
-                        UserType resolved = resolveDeclaredUserType(typeName);
-                        if (resolved != null) {
-                            parsedType = (Type) resolved.freshClone();
+                        Type boxed = boxedPrimitive(typeName);
+                        if (boxed != null) {
+                            parsedType = boxed;
                         } else {
-                            if (!_userTypes.containsKey(typeName)) {
-                                _userTypes.put(typeName, new Class(new SimpleIdentifier(typeName)));
+                            UserType resolved = resolveDeclaredUserType(typeName);
+                            if (resolved != null) {
+                                parsedType = (Type) resolved.freshClone();
+                            } else {
+                                if (!_userTypes.containsKey(typeName)) {
+                                    _userTypes.put(typeName, new Class(new SimpleIdentifier(typeName)));
+                                }
+                                parsedType = (Type) _userTypes.get(typeName).freshClone();
                             }
-                            parsedType = (Type) _userTypes.get(typeName).freshClone();
                         }
                     }
                 }
@@ -1627,14 +1625,11 @@ public class JavaParser extends LanguageParser {
                     case "HashMap", "Map" -> new UnorderedDictionaryType(new UnknownType(), new UnknownType());
                     case "TreeMap", "OrderedMap" -> new OrderedDictionaryType(new UnknownType(), new UnknownType());
                     case "Set", "HashSet" -> new SetType(new UnknownType());
-                    case "Integer" -> new IntType(32);
-                    case "Byte" -> new IntType(8);
-                    case "Short" -> new IntType(16);
-                    case "Long" -> new IntType(64);
-                    case "Float" -> new FloatType(32);
-                    case "Double" -> new FloatType(64);
-                    case "Boolean" -> new BooleanType();
                     default -> {
+                        Type boxed = boxedPrimitive(idents.getScopeResolution().getLast().toString());
+                        if (boxed != null) {
+                            yield boxed;
+                        }
                         UserType t = new Class(idents);
                         if (!_userTypes.containsKey(typeName)) {
                             _userTypes.put(typeName, t);
@@ -1648,6 +1643,31 @@ public class JavaParser extends LanguageParser {
         }
 
         return parsedType;
+    }
+
+    /**
+     * Класс-обёртка из {@code java.lang} — это тот же примитив, только упакованный:
+     * {@code Integer} даёт {@code IntType(32)} с {@link Type#isBoxed}.
+     *
+     * @return {@code null}, если имя не называет обёртку
+     */
+    @Nullable
+    private static Type boxedPrimitive(String name) {
+        Type primitive = switch (name) {
+            case "Integer" -> new IntType(32);
+            case "Byte" -> new IntType(8);
+            case "Short" -> new IntType(16);
+            case "Long" -> new IntType(64);
+            case "Float" -> new FloatType(32);
+            case "Double" -> new FloatType(64);
+            case "Boolean" -> new BooleanType();
+            case "Character" -> new CharacterType(16);
+            default -> null;
+        };
+        if (primitive != null) {
+            primitive.setBoxed(true);
+        }
+        return primitive;
     }
 
     /**

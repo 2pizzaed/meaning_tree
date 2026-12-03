@@ -7,6 +7,7 @@ import org.vstu.meaningtree.languages.CppTranslator;
 import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.languages.LanguageTranslator;
 import org.vstu.meaningtree.languages.PythonTranslator;
+import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
@@ -231,6 +232,35 @@ class OverloadCallResolverTests {
         FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
         assertEquals(32, ((IntType) declaration.getArguments().getFirst().getType()).getBitsize(),
                 "const int совпадает с int точно, а не через расширение");
+    }
+
+    /**
+     * Java выбирает перегрузку без упаковки, если такая есть (JLS 15.12.2): для int-аргумента
+     * {@code f(long)} лучше {@code f(Integer)}, а упакованный аргумент точно совпадает с
+     * {@code g(Integer)}, а не с {@code g(int)}.
+     */
+    @Test
+    void wideningBeatsBoxingAndBoxedArgumentMatchesWrapperExactly() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                public class Ov {
+                    static int f(long a) { return 1; }
+                    static int f(Integer a) { return 2; }
+                    static int g(int a) { return 1; }
+                    static int g(Integer a) { return 2; }
+                    static void use() {
+                        int value = 1;
+                        f(value);
+                        Integer boxed = 1;
+                        g(boxed);
+                    }
+                }
+                """);
+
+        Type fParameter = resolved(callsNamed(tree, "f").getFirst()).getArguments().getFirst().getType();
+        assertFalse(fParameter.isBoxed(), "расширение int -> long лучше упаковки");
+        assertEquals(64, ((IntType) fParameter).getBitsize());
+        Type gParameter = resolved(callsNamed(tree, "g").getFirst()).getArguments().getFirst().getType();
+        assertTrue(gParameter.isBoxed(), "Integer совпадает с Integer точно");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.vstu.meaningtree.nodes;
 
 import org.vstu.meaningtree.nodes.expressions.Identifier;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.containers.ArrayType;
@@ -10,6 +11,7 @@ import java.util.Objects;
 public abstract class Type extends Identifier {
     private boolean isConst = false;
     private boolean isForwardReference = false;
+    private boolean isBoxed = false;
 
     public boolean isForwardReference() {
         return isForwardReference;
@@ -21,6 +23,30 @@ public abstract class Type extends Identifier {
      */
     public void setForwardReference(boolean forwardReference) {
         isForwardReference = forwardReference;
+    }
+
+    /**
+     * Значение примитива упаковано в объект: {@code Integer}, а не {@code int}. Различие есть
+     * только в языках, где примитив и объект — разные типы (Java): у упакованного значения есть
+     * {@code null} и сравнение по ссылке, и только оно годится в параметр обобщённого типа.
+     * Остальные языки флаг игнорируют и печатают сам примитив.
+     * <p>
+     * В отличие от {@link #isConst}, это не квалификатор: {@code int} и {@code Integer} — разные
+     * типы и для перегрузок, поэтому {@link #unqualified} флаг сохраняет.
+     */
+    public boolean isBoxed() {
+        return isBoxed;
+    }
+
+    /**
+     * @throws IllegalArgumentException если тип не скалярный примитив: упаковать можно только
+     *                                  число, символ или логическое значение
+     */
+    public void setBoxed(boolean boxed) {
+        if (boxed && !(this instanceof ScalarType)) {
+            throw new IllegalArgumentException("Only scalar primitive types can be boxed: " + getClass().getSimpleName());
+        }
+        isBoxed = boxed;
     }
 
     public boolean isConst() {
@@ -69,13 +95,15 @@ public abstract class Type extends Identifier {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         Type that = (Type) o;
-        return isConst == that.isConst && isForwardReference == that.isForwardReference;
+        return isConst == that.isConst
+                && isForwardReference == that.isForwardReference
+                && isBoxed == that.isBoxed;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(this.getClass().getName().hashCode(), "meaning_tree_type_node",
-                isConst, isForwardReference);
+                isConst, isForwardReference, isBoxed);
     }
 
     @Override

@@ -80,9 +80,12 @@ public interface OverloadSemantics {
             return Long.MAX_VALUE;
         }
         int categoryPenalty = sameCategory(argument, target) ? 0 : 1000;
+        // Java сначала ищет перегрузку без упаковки и распаковки (JLS 15.12.2), поэтому
+        // f(long) для int-аргумента лучше f(Integer): боксинг дороже любого расширения.
+        int boxingPenalty = argument.isBoxed() == target.isBoxed() ? 0 : 10_000;
         int width = destination.getBitsize() - source.getBitsize();
         // Сужение хуже любого расширения: оно теряет значение, а не только точность.
-        return categoryPenalty + (width < 0 ? 100_000 - width : width);
+        return categoryPenalty + boxingPenalty + (width < 0 ? 100_000 - width : width);
     }
 
     private static boolean sameCategory(Type left, Type right) {

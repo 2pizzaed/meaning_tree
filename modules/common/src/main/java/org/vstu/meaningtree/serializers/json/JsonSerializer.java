@@ -355,6 +355,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
             json.addProperty("repr_name", type.internalRepresentation());
             json.addProperty("is_const", type.isConst());
             json.addProperty("is_forward_reference", type.isForwardReference());
+            json.addProperty("is_boxed", type.isBoxed());
         } else if (node instanceof Identifier identifier) {
             json.add("identifier", serializeScopeIdentifier(identifier));
         }
@@ -2359,6 +2360,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(t));
         json.addProperty("is_const", t.isConst());
         json.addProperty("is_forward_reference", t.isForwardReference());
+        json.addProperty("is_boxed", t.isBoxed());
         return json;
     }
 

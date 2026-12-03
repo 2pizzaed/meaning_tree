@@ -378,6 +378,12 @@ public class JSONSerializerTests {
                 Object o = null;
                 int hex = 0xFF;
                 """);
+        java(snippets, "boxedTypes", """
+                Integer i = 42;
+                Boolean b = null;
+                Character c = 'a';
+                final Double d = 1.5;
+                """);
         java(snippets, "arithmetic", "int x = 1 + 2 * 3 - 4 / 5 % 6;");
         java(snippets, "bitwise", "int x = (1 << 2) | (3 & 4) ^ ~5 >> 1;");
         java(snippets, "logical", "boolean b = (1 < 2 && 3 > 4) || !(5 <= 6) || 7 >= 8 || 1 == 2 || 3 != 4;");

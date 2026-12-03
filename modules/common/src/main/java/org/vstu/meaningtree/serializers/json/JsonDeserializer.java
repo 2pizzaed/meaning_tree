@@ -603,6 +603,9 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             if (json.has("is_forward_reference") && !json.get("is_forward_reference").isJsonNull()) {
                 restoredType.setForwardReference(json.get("is_forward_reference").getAsBoolean());
             }
+            if (json.has("is_boxed") && !json.get("is_boxed").isJsonNull()) {
+                restoredType.setBoxed(json.get("is_boxed").getAsBoolean());
+            }
         }
 
         if (node instanceof Statement stmt && json.has("jump_label")) {

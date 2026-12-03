@@ -1783,6 +1783,9 @@ public class JavaViewer extends LanguageViewer {
     }
 
     private String toStringType(Type type) {
+        if (type.isBoxed()) {
+            return wrapperTypeName(type);
+        }
         return switch (type) {
             case FloatType floatType -> toStringFloatType(floatType);
             case IntType intType -> toStringIntType(intType);

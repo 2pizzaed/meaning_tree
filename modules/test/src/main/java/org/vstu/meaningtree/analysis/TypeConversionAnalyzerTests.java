@@ -2,6 +2,7 @@ package org.vstu.meaningtree.analysis;
 
 import org.junit.jupiter.api.Test;
 import org.vstu.meaningtree.languages.JavaTranslator;
+import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
@@ -58,6 +59,28 @@ public class TypeConversionAnalyzerTests {
         assertTrue(analyzer.isCompatible(new CharacterType(16), new IntType(32), ConversionKind.IMPLICIT));
         assertTrue(analyzer.isCompatible(new CharacterType(8), new CharacterType(16), ConversionKind.IMPLICIT));
         assertFalse(analyzer.isCompatible(new BooleanType(), new IntType(), ConversionKind.EXPLICIT));
+    }
+
+    @Test
+    void javaRulesForBoxingAreStricterThanForPrimitives() {
+        TypeConversionAnalyzer analyzer = new TypeConversionAnalyzer(new JavaTypeConversionSemantics());
+
+        // упаковка: только из того же примитива, и приведение этого не меняет
+        assertTrue(analyzer.isCompatible(new IntType(32), boxed(new IntType(32)), ConversionKind.IMPLICIT));
+        assertFalse(analyzer.isCompatible(new IntType(32), boxed(new IntType(64)), ConversionKind.IMPLICIT));
+        assertFalse(analyzer.isCompatible(new IntType(32), boxed(new IntType(64)), ConversionKind.EXPLICIT));
+        // распаковка с последующим расширением допустима, с сужением — нет
+        assertTrue(analyzer.isCompatible(boxed(new IntType(32)), new IntType(32), ConversionKind.IMPLICIT));
+        assertTrue(analyzer.isCompatible(boxed(new IntType(32)), new FloatType(64), ConversionKind.IMPLICIT));
+        assertFalse(analyzer.isCompatible(boxed(new IntType(32)), new IntType(8), ConversionKind.EXPLICIT));
+        // между разными обёртками перехода нет
+        assertTrue(analyzer.isCompatible(boxed(new BooleanType()), boxed(new BooleanType()), ConversionKind.IMPLICIT));
+        assertFalse(analyzer.isCompatible(boxed(new IntType(32)), boxed(new IntType(64)), ConversionKind.EXPLICIT));
+    }
+
+    private static Type boxed(Type type) {
+        type.setBoxed(true);
+        return type;
     }
 
     @Test

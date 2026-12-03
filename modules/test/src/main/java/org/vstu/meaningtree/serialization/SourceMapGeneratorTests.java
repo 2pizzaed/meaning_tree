@@ -638,6 +638,8 @@ public class SourceMapGeneratorTests {
                             x = 6
                         with open("a") as f:
                             x = 7
+                        def finish():
+                            print(x)
                         """, () -> new PythonTranslator(CONFIG)),
                 new Sample("c++", """
                         int main() {

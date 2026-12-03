@@ -55,6 +55,7 @@ public final class ScopeTableBuilder {
     public static ScopeTable build(MeaningTree tree, LanguageBehavior behavior) {
         ScopeTable scope = new ScopeTable();
         scope.setAssignmentBinding(behavior.assignmentBinding());
+        scope.setAllocationResult(behavior.allocationResult());
         Map<Long, List<NodeInfo>> childrenByParentId = groupByParent(tree.iterate());
         NodeInfo root = tree.getNodeById(tree.getRootNode().getId());
         visit(root, scope, childrenByParentId, behavior.scopePolicy());

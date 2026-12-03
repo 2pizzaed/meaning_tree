@@ -325,6 +325,63 @@ public class TypeConversionAnalyzerTests {
                         .toList());
     }
 
+    /** В Java {@code new} даёт сам объект: его тип — созданный класс, а не объявленный. */
+    @Test
+    void javaNewExpressionHasTheTypeOfTheCreatedObject() {
+        JavaTranslator translator = new JavaTranslator(JAVA_CONFIG);
+        translator.getMeaningTree("""
+                class A {}
+                class B extends A {}
+                class Main {
+                    void test() {
+                        A base = new B();
+                        int[] numbers = new int[5];
+                        B wrong = new A();
+                    }
+                }
+                """);
+
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE),
+                initializers(translator.getLatestTypeConversionReport().orElseThrow().checks()));
+    }
+
+    /**
+     * В C++ {@code new} в куче даёт указатель, {@code &x} — указатель на тип {@code x}, а
+     * {@code *p} — тип, на который указывает {@code p}.
+     */
+    @Test
+    void cppAllocationAndPointerOperatorsHaveTypes() {
+        CppTranslator translator = new CppTranslator(Map.of("translationUnitMode", "full", "skipErrors", false));
+        translator.getMeaningTree("""
+                class A {};
+                class B : public A {};
+                int main() {
+                    A* heap = new B();
+                    int* numbers = new int[5];
+                    B local;
+                    A* address = &local;
+                    A copy = *heap;
+                    B* wrong = new A();
+                    return 0;
+                }
+                """);
+
+        List<TypeConversionCheck> checks = translator.getLatestTypeConversionReport().orElseThrow().checks();
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE),
+                initializers(checks));
+        assertInstanceOf(PointerType.class, checks.getFirst().sourceType(), "new в куче даёт указатель");
+    }
+
+    private static List<ConversionCompatibility> initializers(List<TypeConversionCheck> checks) {
+        return checks.stream()
+                .filter(check -> check.siteKind() == ConversionSiteKind.INITIALIZER)
+                .map(TypeConversionCheck::compatibility)
+                .toList();
+    }
+
     private static ConversionCompatibility nullTo(TypeConversionAnalyzer analyzer, Type target) {
         return analyzer.compatibility(new UnknownType(), target, ConversionKind.IMPLICIT,
                 ConversionSiteKind.INITIALIZER, new NullLiteral(), new ScopeTable());

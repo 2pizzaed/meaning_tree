@@ -82,6 +82,7 @@ import org.vstu.meaningtree.utils.analysis.types.CStringTypeInferrer;
 import org.vstu.meaningtree.utils.analysis.types.CppTypeConversionSemantics;
 import org.vstu.meaningtree.utils.hooks.HookOrder;
 import org.vstu.meaningtree.utils.hooks.HookPhase;
+import org.vstu.meaningtree.utils.scopes.AllocationResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -127,11 +128,13 @@ public class CppParser extends LanguageParser {
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
             .withTypeConversionSemantics(new CppTypeConversionSemantics())
             .withStandardLibrary(new CppStandardLibrary())
-            .withInlineBlockComments(true);
+            .withInlineBlockComments(true)
+            .withAllocationResult(AllocationResult.POINTER);
 
     /**
      * От умолчаний язык отходит в правилах преобразования примитивных типов, в описании
-     * стандартной библиотеки и в том, что блочный комментарий может стоять посреди строки.
+     * стандартной библиотеки, в том, что блочный комментарий может стоять посреди строки, и в
+     * том, что {@code new T()} даёт указатель.
      */
     @Override
     protected LanguageBehavior languageBehavior() {

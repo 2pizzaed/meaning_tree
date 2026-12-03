@@ -261,6 +261,22 @@ class OverloadCallResolverTests {
     }
 
     @Test
+    void resolvesMethodCalledOnDereferencedPointer() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                class A {
+                public:
+                    int f(int x) { return x; }
+                };
+                int main() {
+                    A* heap = new A();
+                    return (*heap).f(1);
+                }
+                """);
+
+        assertNotNull(resolved(callsNamed(tree, "f").getFirst()));
+    }
+
+    @Test
     void resolvesMethodCalledThroughPointerAndReference() {
         MeaningTree tree = parse(new CppTranslator(), """
                 class Shape {

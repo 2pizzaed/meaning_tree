@@ -3,6 +3,7 @@ package org.vstu.meaningtree.languages;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.utils.analysis.library.StandardLibrary;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
+import org.vstu.meaningtree.utils.scopes.AllocationResult;
 import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.vstu.meaningtree.utils.scopes.ScopePolicy;
@@ -46,7 +47,8 @@ public record LanguageBehavior(
         @NotNull TypeConversionSemantics typeConversionSemantics,
         @NotNull StandardLibrary standardLibrary,
         boolean loopVariableRebound,
-        boolean inlineBlockComments) {
+        boolean inlineBlockComments,
+        @NotNull AllocationResult allocationResult) {
 
     public LanguageBehavior {
         Objects.requireNonNull(scopePolicy, "scopePolicy must not be null");
@@ -54,6 +56,7 @@ public record LanguageBehavior(
         Objects.requireNonNull(overloadSemantics, "overloadSemantics must not be null");
         Objects.requireNonNull(typeConversionSemantics, "typeConversionSemantics must not be null");
         Objects.requireNonNull(standardLibrary, "standardLibrary must not be null");
+        Objects.requireNonNull(allocationResult, "allocationResult must not be null");
     }
 
     /**
@@ -81,6 +84,8 @@ public record LanguageBehavior(
      *       конец строки. Так безопасно для любого языка: язык, где {@code /* *}{@code /}
      *       закрывается сам, умолчание заменяет, а ошибка в обратную сторону закомментировала бы
      *       остаток строки.</li>
+     *   <li><b>{@code new T()} даёт объект типа {@code T}</b> — так устроены языки со ссылочной
+     *       моделью объектов. Язык, где это указатель (C++), умолчание заменяет.</li>
      * </ul>
      * Это и точка входа для языков: заменять следует только то, в чём язык от умолчания
      * отходит, через {@code with*}. Перечислять весь набор конструктором не надо — тогда
@@ -97,27 +102,28 @@ public record LanguageBehavior(
             TypeConversionSemantics.common(),
             StandardLibrary.unknown(),
             false,
-            false
+            false,
+            AllocationResult.OBJECT
     );
 
     public LanguageBehavior withScopePolicy(@NotNull ScopePolicy scopePolicy) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     public LanguageBehavior withAssignmentBinding(@NotNull AssignmentBinding assignmentBinding) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     public LanguageBehavior withOverloadSemantics(@NotNull OverloadSemantics overloadSemantics) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     public LanguageBehavior withTypeConversionSemantics(@NotNull TypeConversionSemantics typeConversionSemantics) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     public LanguageBehavior withStandardLibrary(@NotNull StandardLibrary standardLibrary) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     /**
@@ -125,7 +131,7 @@ public record LanguageBehavior(
      *                            поэтому запись в неё в теле цикла число итераций не меняет
      */
     public LanguageBehavior withLoopVariableRebound(boolean loopVariableRebound) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 
     /**
@@ -134,6 +140,10 @@ public record LanguageBehavior(
      *                            комментарий уходит в конец строки (см. {@link TrailingCommentRenderer})
      */
     public LanguageBehavior withInlineBlockComments(boolean inlineBlockComments) {
-        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments);
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
+    }
+
+    public LanguageBehavior withAllocationResult(@NotNull AllocationResult allocationResult) {
+        return new LanguageBehavior(scopePolicy, assignmentBinding, overloadSemantics, typeConversionSemantics, standardLibrary, loopVariableRebound, inlineBlockComments, allocationResult);
     }
 }

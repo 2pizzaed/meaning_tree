@@ -73,6 +73,7 @@ import org.vstu.meaningtree.nodes.types.containers.components.Shape;
 import org.vstu.meaningtree.serializers.model.Deserializer;
 import org.vstu.meaningtree.utils.*;
 import org.vstu.meaningtree.utils.analysis.expressions.ExpressionValueEstimate;
+import org.vstu.meaningtree.utils.scopes.AllocationResult;
 import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.OverloadKind;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
@@ -290,6 +291,11 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
         if (json.has("assignment_binding") && !json.get("assignment_binding").isJsonNull()) {
             scopeTable.setAssignmentBinding(
                     parseEnum(AssignmentBinding.class, json.get("assignment_binding").getAsString()));
+        }
+        // Отсутствие поля — документ, записанный до его появления; тогда правило было OBJECT
+        if (json.has("allocation_result") && !json.get("allocation_result").isJsonNull()) {
+            scopeTable.setAllocationResult(
+                    parseEnum(AllocationResult.class, json.get("allocation_result").getAsString()));
         }
 
         restoreScopes(json, scopeTable);

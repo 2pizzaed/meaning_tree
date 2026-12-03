@@ -62,6 +62,7 @@ public class TranslatorContext {
         this.translator = translator;
         this.scope = new ScopeTable();
         this.scope.setAssignmentBinding(component.languageBehavior().assignmentBinding());
+        this.scope.setAllocationResult(component.languageBehavior().allocationResult());
     }
 
     public LanguageTokenizer requireTokenizer() {

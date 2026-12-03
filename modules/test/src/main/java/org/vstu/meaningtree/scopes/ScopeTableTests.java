@@ -19,6 +19,7 @@ import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.serializers.json.JsonDeserializer;
 import org.vstu.meaningtree.serializers.json.JsonSerializer;
 import org.vstu.meaningtree.utils.SourceMap;
+import org.vstu.meaningtree.utils.scopes.AllocationResult;
 import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.ScopeLookupMode;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
@@ -299,6 +300,7 @@ public class ScopeTableTests {
 
         ScopeTable scope = new ScopeTable();
         scope.setAssignmentBinding(AssignmentBinding.LOCAL);
+        scope.setAllocationResult(AllocationResult.POINTER);
         scope.changeVariableType(counter, new IntType());
         long rootScopeId = scope.currentScopeId();
         scope.enter(body);
@@ -322,6 +324,7 @@ public class ScopeTableTests {
 
         ScopeTable restored = new JsonDeserializer().deserializeSourceMap(json).renderScopeTable();
         assertEquals(AssignmentBinding.LOCAL, restored.getAssignmentBinding());
+        assertEquals(AllocationResult.POINTER, restored.getAllocationResult());
         assertTrue(restored.isRebound(counter));
         assertEquals(rootScopeId, restored.scope().resolveBinding(counter).getId());
     }

@@ -156,6 +156,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         root.addProperty("type", "scope_table");
         root.addProperty("current_scope_id", scopeTable.currentScopeId());
         root.addProperty("assignment_binding", scopeTable.getAssignmentBinding().name());
+        root.addProperty("allocation_result", scopeTable.getAllocationResult().name());
 
         JsonObject symbols = new JsonObject();
         // Одно имя может нести несколько деклараций (перегрузки), поэтому на имя приходится

@@ -22,6 +22,9 @@ import org.vstu.meaningtree.nodes.expressions.logical.*;
 import org.vstu.meaningtree.nodes.expressions.math.AddOp;
 import org.vstu.meaningtree.nodes.expressions.math.DivOp;
 import org.vstu.meaningtree.nodes.expressions.other.*;
+import org.vstu.meaningtree.nodes.expressions.newexpr.ArrayNewExpression;
+import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
 import org.vstu.meaningtree.nodes.interfaces.HasAssignmentEffect;
@@ -41,6 +44,7 @@ import org.vstu.meaningtree.nodes.statements.loops.*;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.nodes.types.containers.*;
+import org.vstu.meaningtree.utils.scopes.AllocationResult;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.ArrayDeque;
@@ -376,6 +380,16 @@ public class SimpleTypeInferrer {
         Expression argument = unaryExpression.getArgument();
         Type operandType = inference(argument, scope);
 
+        if (unaryExpression instanceof PointerUnpackOp) {
+            return dereferenced(argument, operandType, scope);
+        }
+        if (unaryExpression instanceof PointerPackOp) {
+            // Адрес значения неизвестного типа — указатель неизвестно на что, а такой тип
+            // проверка преобразований приняла бы за известный и несовпадающий
+            return operandType instanceof UnknownType
+                    ? new UnknownType()
+                    : new PointerType((Type) operandType.freshClone());
+        }
         if (unaryExpression instanceof NotOp) {
             // Тип операнда игнорируется?..
             Type expressionType = new BooleanType();
@@ -389,11 +403,9 @@ public class SimpleTypeInferrer {
                 || unaryExpression instanceof UnaryMinusOp
                 || unaryExpression instanceof UnaryPlusOp
                 || unaryExpression instanceof InversionOp
-                || unaryExpression instanceof PointerUnpackOp
         ) {
             if (operandType instanceof UnknownType) {
                 Type expressionType = switch (unaryExpression) {
-                    case PointerUnpackOp op -> new PointerType(new UnknownType());
                     case InversionOp op -> new IntType();
                     default -> new FloatType();
                 };
@@ -404,6 +416,49 @@ public class SimpleTypeInferrer {
         }
 
         return new UnknownType();
+    }
+
+    /**
+     * Тип {@code *p} — то, на что указывает {@code p}; разыменование массива даёт его первый
+     * элемент. Указатель неизвестного типа становится известным хотя бы как указатель.
+     */
+    private static Type dereferenced(Expression argument, Type operandType, ScopeTable scope) {
+        if (operandType instanceof PointerType pointer) {
+            return (Type) pointer.getTargetType().freshClone();
+        }
+        if (operandType instanceof ArrayType array) {
+            return (Type) array.getItemType().freshClone();
+        }
+        if (operandType instanceof UnknownType) {
+            backwardVariableTypeSet(argument, scope, new PointerType(new UnknownType()));
+        }
+        return new UnknownType();
+    }
+
+    /**
+     * Тип выделения объекта. На стеке ({@code Box a(1)}) это сам объект; в динамической памяти —
+     * по правилу языка таблицы ({@link AllocationResult}): объект в Java, указатель в C++.
+     */
+    private static Type allocated(ObjectNewExpression allocation, ScopeTable scope) {
+        Type type = (Type) allocation.getType().freshClone();
+        return !allocation.isStackAllocated() && scope.getAllocationResult() == AllocationResult.POINTER
+                ? new PointerType(type)
+                : type;
+    }
+
+    /**
+     * Тип выделения массива. В Java это массив без размеров: размер — свойство значения, а не
+     * типа, и {@code int[] a = new int[5]} должен совпасть с объявленным {@code int[]}. В C++
+     * {@code new int[n]} даёт указатель на элемент; многомерный случай ({@code int (*)[4]}) не
+     * выводится.
+     */
+    private static Type allocated(ArrayNewExpression allocation, ScopeTable scope) {
+        Type item = (Type) allocation.getType().freshClone();
+        int dimensions = allocation.getShape().getDimensionCount();
+        if (scope.getAllocationResult() == AllocationResult.POINTER) {
+            return dimensions == 1 ? new PointerType(item) : new UnknownType();
+        }
+        return new ArrayType(item, dimensions);
     }
 
     @NotNull
@@ -485,6 +540,8 @@ public class SimpleTypeInferrer {
             // без свежей копии с новыми id один объект оказался бы в дереве дважды
             case CastTypeExpression cast -> (Type) cast.getCastType().freshClone();
             case ConstructorCall constructorCall -> (Type) constructorCall.getOwner().freshClone();
+            case ObjectNewExpression allocation -> allocated(allocation, scope);
+            case ArrayNewExpression allocation -> allocated(allocation, scope);
             case FunctionCall functionCall when functionCall.hasFunctionName() ->
                     scope.scope().getFunctionReturnType(functionCall.getFunctionName());
             default -> new UnknownType();

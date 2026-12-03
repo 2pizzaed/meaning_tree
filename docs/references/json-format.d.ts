@@ -106,6 +106,11 @@ export interface ScopeTableDocument {
      * Отсутствует в документах, записанных до появления правила; это означает `ENCLOSING`.
      */
     assignment_binding?: "ENCLOSING" | "LOCAL";
+    /**
+     * Что даёт `new T()` вне стека: `OBJECT` — объект типа `T` (Java, Python), `POINTER` —
+     * указатель `T*` (C++). Отсутствует в документах, записанных до появления правила; это означает `OBJECT`.
+     */
+    allocation_result?: "OBJECT" | "POINTER";
     symbols: {
         declarations: Array<{
             /** `Identifier.internalRepresentation()`; `null`, если идентификатора нет. */

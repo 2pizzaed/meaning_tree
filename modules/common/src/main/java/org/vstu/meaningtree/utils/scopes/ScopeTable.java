@@ -83,6 +83,9 @@ public class ScopeTable implements Serializable {
     @NotNull
     private AssignmentBinding assignmentBinding = AssignmentBinding.ENCLOSING;
 
+    /** Что даёт {@code new T()} в языке таблицы; нужно выводу типов, см. {@link AllocationResult}. */
+    private AllocationResult allocationResult = AllocationResult.OBJECT;
+
     /**
      * Текущая область сущностей.
      */
@@ -153,6 +156,15 @@ public class ScopeTable implements Serializable {
 
     public void setAssignmentBinding(@NotNull AssignmentBinding assignmentBinding) {
         this.assignmentBinding = assignmentBinding;
+    }
+
+    @NotNull
+    public AllocationResult getAllocationResult() {
+        return allocationResult;
+    }
+
+    public void setAllocationResult(@NotNull AllocationResult allocationResult) {
+        this.allocationResult = allocationResult;
     }
 
     public ScopeTableElement scope() {

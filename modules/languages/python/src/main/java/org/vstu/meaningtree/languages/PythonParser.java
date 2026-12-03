@@ -1215,7 +1215,7 @@ public class PythonParser extends LanguageParser {
                     string
             ).getRootNode();
             Type t = ((VariableDeclaration) node.getBody().getFirst()).getType();
-            t.setSafeReference(true);
+            t.setForwardReference(true);
             return t;
         }
 

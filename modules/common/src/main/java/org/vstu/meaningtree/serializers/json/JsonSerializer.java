@@ -354,7 +354,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         } else if (node instanceof Type type) {
             json.addProperty("repr_name", type.internalRepresentation());
             json.addProperty("is_const", type.isConst());
-            json.addProperty("is_safe_reference", type.isSafeReference());
+            json.addProperty("is_forward_reference", type.isForwardReference());
         } else if (node instanceof Identifier identifier) {
             json.add("identifier", serializeScopeIdentifier(identifier));
         }
@@ -2358,7 +2358,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         JsonObject json = new JsonObject();
         json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(t));
         json.addProperty("is_const", t.isConst());
-        json.addProperty("is_safe_reference", t.isSafeReference());
+        json.addProperty("is_forward_reference", t.isForwardReference());
         return json;
     }
 

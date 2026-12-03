@@ -9,19 +9,18 @@ import java.util.Objects;
 
 public abstract class Type extends Identifier {
     private boolean isConst = false;
-    private boolean isSafeReference = false;
+    private boolean isForwardReference = false;
 
-    public boolean isSafeReference() {
-        return isSafeReference;
+    public boolean isForwardReference() {
+        return isForwardReference;
     }
 
     /**
-     * Важно для Python. Если тип объявлен как аннотация в виде строки,
-     * то это попытка обезопасить ссылку на возможно еще необъявленный тип
-     * @param safeReference ссылка на тип в данном месте пока может быть не валидной?
+     * Опережающая ссылка на тип: в Python аннотация записана строкой ({@code x: 'Foo'}), потому
+     * что тип в этом месте может быть ещё не объявлен. Другие языки флаг игнорируют.
      */
-    public void setSafeReference(boolean safeReference) {
-        isSafeReference = safeReference;
+    public void setForwardReference(boolean forwardReference) {
+        isForwardReference = forwardReference;
     }
 
     public boolean isConst() {

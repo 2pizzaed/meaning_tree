@@ -600,8 +600,8 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             if (json.has("is_const") && !json.get("is_const").isJsonNull()) {
                 restoredType.setConst(json.get("is_const").getAsBoolean());
             }
-            if (json.has("is_safe_reference") && !json.get("is_safe_reference").isJsonNull()) {
-                restoredType.setSafeReference(json.get("is_safe_reference").getAsBoolean());
+            if (json.has("is_forward_reference") && !json.get("is_forward_reference").isJsonNull()) {
+                restoredType.setForwardReference(json.get("is_forward_reference").getAsBoolean());
             }
         }
 

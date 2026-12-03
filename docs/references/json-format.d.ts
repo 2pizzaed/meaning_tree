@@ -219,7 +219,7 @@ export interface ScopeNodeRef {
     /* Type */
     repr_name?: string;
     is_const?: boolean;
-    is_safe_reference?: boolean;
+    is_forward_reference?: boolean;
 
     /* Метаданные выражения (см. withNodeMetadata) */
     value_estimate?: ExpressionValueEstimate;
@@ -1170,7 +1170,7 @@ export interface GotoStatementNode extends NodeBase<"goto_statement"> {
 /** Общие поля любого узла типа. */
 export interface TypeBase<T extends string> extends NodeBase<T> {
     is_const: boolean;
-    is_safe_reference: boolean;
+    is_forward_reference: boolean;
 }
 
 /** `size` — разрядность; `unsigned` присутствует только у `int_type`. */

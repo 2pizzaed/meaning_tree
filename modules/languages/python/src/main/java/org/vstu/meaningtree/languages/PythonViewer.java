@@ -1162,7 +1162,7 @@ public class PythonViewer extends LanguageViewer {
         } else if (type instanceof OptionalType optType) {
             typeStr = "%s | None".formatted(typeToString(optType.getTargetType()));
         }
-        return type.isSafeReference() ? "'%s'".formatted(typeStr) : typeStr;
+        return type.isForwardReference() ? "'%s'".formatted(typeStr) : typeStr;
     }
 
     private String assignmentExpressionToString(AssignmentExpression expr) {

@@ -608,6 +608,13 @@ public class JavaParser extends LanguageParser {
             return new SetLiteral(list);
         }
 
+        // Тело анонимного класса, не совпавшее с идиомами инициализации коллекций выше: модели для
+        // него нет, а молчаливая потеря тела дала бы конструктор интерфейса, которого не существует
+        if (body.getType().equals("class_body")) {
+            throw new UnsupportedParsingException(
+                    "Anonymous classes are not supported: the body of 'new " + getCodePiece(objectCreationNode.getChildByFieldName("type")) + "(...) { ... }' would be lost");
+        }
+
         return new ObjectNewExpression(type, arguments);
     }
 

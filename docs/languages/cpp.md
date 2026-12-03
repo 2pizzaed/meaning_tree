@@ -109,7 +109,8 @@ MeaningTree meaningTree = cppLanguage.getMeaningTree("int main() { int a = 10; }
 - `DictionaryType`
 - `ListType`
 - `SetType`
-- `UnknownType`
+- `UnknownType` — `auto`, в режиме Си `void *`
+- `ObjectType` — `auto`, в режиме Си `void *`: общего корня классов нет ни в C++, ни в Си
 
 ### Управляющие конструкции
 - `IfStatement`

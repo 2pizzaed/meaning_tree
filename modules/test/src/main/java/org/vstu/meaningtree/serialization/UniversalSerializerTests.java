@@ -225,6 +225,7 @@ public class UniversalSerializerTests {
                 new NamedNode("generic structure", () -> new GenericStructure(new SimpleIdentifier("Pair"), new IntType(), new FloatType())),
                 new NamedNode("generic interface", () -> new GenericInterface(new SimpleIdentifier("List"), new StringType())),
                 new NamedNode("unknown", UnknownType::new),
+                new NamedNode("object", ObjectType::new),
                 new NamedNode("no return", NoReturn::new),
                 new NamedNode("const int", () -> modified(new IntType(), TypeModifier.CONST)),
                 new NamedNode("boxed int", () -> modified(new IntType(), TypeModifier.BOXED)),

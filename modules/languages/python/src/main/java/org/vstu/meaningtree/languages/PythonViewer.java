@@ -632,13 +632,13 @@ public class PythonViewer extends LanguageViewer {
                 function.append("**");
             }
             function.append(toString(arg.getName()));
-            if (!(arg.getType() instanceof UnknownType) && arg.getType() != null
+            if (isAnnotated(arg.getType())
                     && !arg.isListUnpacking()
                     && !arg.isDictUnpacking()) {
                 function.append(": ");
                 function.append(toString(arg.getType()));
             }
-            if (!(arg.getElementType() instanceof UnknownType) && (arg.isListUnpacking() || arg.isDictUnpacking())) {
+            if (isAnnotated(arg.getElementType()) && (arg.isListUnpacking() || arg.isDictUnpacking())) {
                 function.append(": ");
                 function.append(toString(arg.getElementType()));
             }
@@ -651,7 +651,7 @@ public class PythonViewer extends LanguageViewer {
         if (renderedReturnType != null) {
             function.append(" -> ");
             function.append(renderedReturnType);
-        } else if (decl.getReturnType() != null && !(decl.getReturnType() instanceof UnknownType)
+        } else if (isAnnotated(decl.getReturnType())
                 && !(decl instanceof ObjectConstructorDeclaration || decl instanceof ObjectDestructorDeclaration)) {
             function.append(" -> ");
             function.append(toString(decl.getReturnType()));
@@ -1059,7 +1059,7 @@ public class PythonViewer extends LanguageViewer {
             // NEED DISCUSSION, see typeToString notes
             // UPDATE: хинты о типах не добавляются в случае, если много переменных,
             // т.к. это синтаксическая ошибка
-            if (decls.length == 1 && varDecl.getType() != null && !(varDecl.getType() instanceof UnknownType)
+            if (decls.length == 1 && isAnnotated(varDecl.getType())
                     && !getConfigParameter("disableTypeAnnotations").asBoolean()) {
                  lValues.append(String.format(": %s", toString(varDecl.getType())));
             }
@@ -1097,6 +1097,15 @@ public class PythonViewer extends LanguageViewer {
             return arrayAllocationToString(arrayType.getItemType(), arrayType.getShape());
         }
         return null;
+    }
+
+    /**
+     * Нужна ли аннотация верхнего уровня. Неизвестный тип записать нечем, а {@code object}
+     * ничего не ограничивает: {@code def f(a)} и {@code def f(a: object)} значат одно и то же.
+     * Внутри составного типа ({@code list[object]}) {@code object} печатается.
+     */
+    private static boolean isAnnotated(Type type) {
+        return type != null && !(type instanceof UnknownType) && !(type instanceof ObjectType);
     }
 
     private String typeToString(Type type) {
@@ -1151,6 +1160,8 @@ public class PythonViewer extends LanguageViewer {
             typeStr = userTypeName(userType);
         } else if (type instanceof NoReturn) {
             typeStr = "None";
+        } else if (type instanceof ObjectType) {
+            typeStr = "object";
         } else if (type instanceof PointerType) {
             throw new UnsupportedViewingException("Pointer type cannot be converted to Python");
         } else if (type instanceof ReferenceType ref) {

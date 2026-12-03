@@ -7,6 +7,8 @@ import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
 import org.vstu.meaningtree.nodes.types.GenericUserType;
+import org.vstu.meaningtree.nodes.types.NoReturn;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
@@ -104,6 +106,10 @@ public class TypeConversionAnalyzer {
         if (source instanceof UnknownType) {
             return ConversionCompatibility.UNKNOWN;
         }
+        Optional<ConversionCompatibility> object = objectCompatibility(source, target, kind);
+        if (object.isPresent()) {
+            return object.get();
+        }
         if (source.isNullable() || target.isNullable()) {
             return nullableCompatibility(source, target, kind, siteKind, value, scope);
         }
@@ -192,6 +198,39 @@ public class TypeConversionAnalyzer {
             return Optional.of(ConversionCompatibility.INCOMPATIBLE);
         }
         return Optional.of(ConversionCompatibility.UNKNOWN);
+    }
+
+    /**
+     * Преобразования с {@link ObjectType} — корнем иерархии объектов:
+     * <ul>
+     *     <li>к объекту — допустимо любое значение, кроме отсутствия значения ({@code void}).
+     *     Примитив Java при этом упаковывается, но в контексте присваивания и вызова это
+     *     разрешено; дороже ли такое преобразование других, решает
+     *     {@link org.vstu.meaningtree.utils.scopes.OverloadSemantics#compareConversions};</li>
+     *     <li>от объекта к другому типу — только явно: неявно сужать до класса или примитива
+     *     нельзя, а явное приведение проверяется во время исполнения.</li>
+     * </ul>
+     *
+     * @return пусто, если объекта среди типов нет
+     */
+    private static Optional<ConversionCompatibility> objectCompatibility(
+            Type source, Type target, ConversionKind kind) {
+        Type sourceShape = source.without(TypeModifier.NULLABLE);
+        Type targetShape = target.without(TypeModifier.NULLABLE);
+        if (targetShape instanceof ObjectType) {
+            return Optional.of(sourceShape instanceof NoReturn
+                    ? ConversionCompatibility.INCOMPATIBLE
+                    : ConversionCompatibility.COMPATIBLE);
+        }
+        if (sourceShape instanceof ObjectType) {
+            if (targetShape instanceof NoReturn) {
+                return Optional.of(ConversionCompatibility.INCOMPATIBLE);
+            }
+            return Optional.of(kind == ConversionKind.EXPLICIT
+                    ? ConversionCompatibility.COMPATIBLE
+                    : ConversionCompatibility.INCOMPATIBLE);
+        }
+        return Optional.empty();
     }
 
     /** Объявлены ли во фрагменте сам класс и все его предки: только тогда их список полон. */

@@ -1480,6 +1480,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             }
             case "no_return" -> new NoReturn();
             case "unknown_type" -> new UnknownType();
+            case "object_type" -> new ObjectType();
             case "type" -> new Type() {
             }; // Anonymous type
 

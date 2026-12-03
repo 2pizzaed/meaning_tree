@@ -232,6 +232,28 @@ class CppCModeTests {
         assertEquals(1, generated.lines().filter(line -> line.contains("#include <stdlib.h>")).count(), generated);
     }
 
+    /**
+     * Общего корня объектов, как и вывода типов, в Си нет: и {@code Object} Java, и тип, который
+     * вывести не удалось, печатаются бестиповым указателем. В C++ оба отдаются выводу
+     * компилятора, поэтому объявление без инициализатора там не выразить.
+     */
+    @Test
+    void objectAndUnknownTypesBecomeVoidPointersInC() {
+        Map<String, Object> simple = Map.of("translationUnitMode", "simple", "skipErrors", false);
+        Map<String, Object> cSimple = Map.of("translationUnitMode", "simple", "preferC", true, "skipErrors", false);
+        MeaningTree object = new JavaTranslator(simple).getMeaningTree("Object o = x;");
+        MeaningTree unknown = new PythonTranslator(simple).getMeaningTree("u = x");
+        MeaningTree uninitialized = new JavaTranslator(simple).getMeaningTree("Object o;");
+
+        assertEquals("void * o = x;", new CppTranslator(cSimple).getCode(object).strip());
+        assertEquals("void * u = x;", new CppTranslator(cSimple).getCode(unknown).strip());
+        assertEquals("void * o;", new CppTranslator(cSimple).getCode(uninitialized).strip());
+
+        assertEquals("auto o = x;", new CppTranslator(simple).getCode(object).strip());
+        assertEquals("auto u = x;", new CppTranslator(simple).getCode(unknown).strip());
+        assertThrows(UnsupportedConversionException.class, () -> new CppTranslator(simple).getCode(uninitialized));
+    }
+
     private static String translate(String source, Map<String, Object> config) {
         CppTranslator translator = new CppTranslator(config);
         return translator.getCode(translator.getMeaningTree(source));

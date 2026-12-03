@@ -64,6 +64,7 @@ import org.vstu.meaningtree.nodes.statements.loops.control.ContinueStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.JumpStatement;
 import org.vstu.meaningtree.nodes.types.GenericInterface;
 import org.vstu.meaningtree.nodes.types.NoReturn;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
@@ -1581,7 +1582,9 @@ public class JavaParser extends LanguageParser {
                 switch (typeName) {
                     // java.lang.String неизменяем: значение переприсвоить нельзя, переменную — можно
                     case "String" -> parsedType = new StringType(16, false, true, null);
-                    case "Object", "var" -> parsedType = new UnknownType();
+                    // Object — известный корень иерархии, var — тип, который ещё предстоит вывести
+                    case "Object" -> parsedType = new ObjectType();
+                    case "var" -> parsedType = new UnknownType();
                     default -> {
                         Type boxed = boxedPrimitive(typeName);
                         if (boxed != null) {
@@ -1635,6 +1638,9 @@ public class JavaParser extends LanguageParser {
                     case "TreeMap", "OrderedMap" -> new OrderedDictionaryType(new UnknownType(), new UnknownType());
                     case "Set", "HashSet" -> new SetType(new UnknownType());
                     default -> {
+                        if (typeName.equals("java.lang.Object")) {
+                            yield new ObjectType();
+                        }
                         Type boxed = boxedPrimitive(idents.getScopeResolution().getLast().toString());
                         if (boxed != null) {
                             yield boxed;

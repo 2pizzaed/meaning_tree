@@ -1805,6 +1805,7 @@ public class JavaViewer extends LanguageViewer {
             case StringType stringType -> toStringStringType(stringType);
             case NoReturn voidType -> toStringNoReturn(voidType);
             case UnknownType unknownType -> toStringUnknownType(unknownType);
+            case ObjectType objectType -> "Object";
             case ArrayType arrayType -> toStringArrayType(arrayType);
             case UserType userType -> toStringUserType(userType);
             case CharacterType characterType -> toStringCharacterType(characterType);

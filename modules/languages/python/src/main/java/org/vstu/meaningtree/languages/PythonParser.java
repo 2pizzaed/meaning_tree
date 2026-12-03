@@ -491,7 +491,10 @@ public class PythonParser extends LanguageParser {
         Optional<Type> assumedType = Optional.ofNullable(determineType(tsNode));
         if (assumedType.isEmpty() && name instanceof Identifier i) assumedType = ctx.lookupRegisteredType(i);
 
-        if (assumedType.isPresent() && !(assumedType.get() instanceof UnknownType || assumedType.get() instanceof UserType) && exprs.size() == 1) {
+        // object(x) — не приведение: object() аргументов не принимает
+        if (assumedType.isPresent() && !(assumedType.get() instanceof UnknownType
+                || assumedType.get() instanceof UserType
+                || assumedType.get() instanceof ObjectType) && exprs.size() == 1) {
             return new CastTypeExpression(assumedType.get(), exprs.getFirst());
         }
 
@@ -1332,6 +1335,8 @@ public class PythonParser extends LanguageParser {
                 return new BooleanType();
             case "float":
                 return new FloatType();
+            case "object":
+                return new ObjectType();
             case "list", "List":
                 return new ListType(new UnknownType());
             case "tuple", "Tuple":

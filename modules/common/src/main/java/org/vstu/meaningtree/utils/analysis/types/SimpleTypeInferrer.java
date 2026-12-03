@@ -41,6 +41,7 @@ import org.vstu.meaningtree.nodes.statements.conditions.SwitchStatement;
 import org.vstu.meaningtree.nodes.statements.conditions.components.ConditionBranch;
 import org.vstu.meaningtree.nodes.statements.conditions.components.MatchValueCaseBlock;
 import org.vstu.meaningtree.nodes.statements.loops.*;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.nodes.types.containers.*;
@@ -208,6 +209,11 @@ public class SimpleTypeInferrer {
         if (first instanceof UnknownType || second instanceof UnknownType) {
             return new UnknownType();
         }
+        // Объект — общий тип для любого значения, в том числе для строки, поэтому проверяется
+        // раньше правила о строках
+        else if (first instanceof ObjectType || second instanceof ObjectType) {
+            return new ObjectType();
+        }
         else if (first instanceof NumericType fn && second instanceof NumericType sn) {
             if (first instanceof FloatType || second instanceof FloatType) {
                 return new FloatType(Math.max(fn.getBitsize(), sn.getBitsize()));
@@ -326,6 +332,10 @@ public class SimpleTypeInferrer {
         Type leftType = inference(left, scope);
         Type rightType = inference(right, scope);
 
+        if (leftType instanceof ObjectType || rightType instanceof ObjectType) {
+            return objectOperationType(binaryExpression, leftType, rightType);
+        }
+
         if (leftType instanceof UnknownType && rightType instanceof UnknownType) {
             if (binaryExpression instanceof BinaryComparison) {
                 leftType = rightType = new FloatType();
@@ -373,6 +383,23 @@ public class SimpleTypeInferrer {
         }
 
         return generalType;
+    }
+
+    /**
+     * Тип операции, у которой хотя бы один операнд — объект. Из арифметики над объектом определена
+     * только конкатенация со строкой (Java), сравнение даёт логическое значение, а прочее зависит от
+     * класса объекта, которого вывод не знает. Тип второго операнда по объекту не уточняется:
+     * {@code x + o} ничего не говорит о типе {@code x}.
+     */
+    private static Type objectOperationType(BinaryExpression binaryExpression, Type leftType, Type rightType) {
+        if (binaryExpression instanceof BinaryComparison || binaryExpression instanceof InstanceOfOp) {
+            return new BooleanType();
+        }
+        if (binaryExpression instanceof AddOp
+                && (leftType instanceof StringType || rightType instanceof StringType)) {
+            return new StringType();
+        }
+        return new UnknownType();
     }
 
     @NotNull

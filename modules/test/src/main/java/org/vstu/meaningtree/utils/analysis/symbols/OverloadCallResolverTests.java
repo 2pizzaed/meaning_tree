@@ -12,6 +12,7 @@ import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
 
@@ -327,6 +328,51 @@ class OverloadCallResolverTests {
         assertEquals(64, ((IntType) fParameter).getBitsize());
         Type gParameter = resolved(callsNamed(tree, "g").getFirst()).getArguments().getFirst().getType();
         assertTrue(gParameter.isBoxed(), "Integer совпадает с Integer точно");
+    }
+
+    /**
+     * {@code Object} — самый общий параметр: класс-предок, расширение числа и упаковка в обёртку
+     * лучше него. Уже упакованный аргумент приводится к {@code Object} без распаковки, и Java
+     * выбирает его раньше {@code int} (JLS 15.12.2). Строку принимает только {@code Object}.
+     */
+    @Test
+    void objectParameterIsTheMostGeneral() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A {}
+                class B extends A {}
+                class Main {
+                    static void accept(A value) {}
+                    static void accept(Object value) {}
+                    static void widen(long value) {}
+                    static void widen(Object value) {}
+                    static void box(Integer value) {}
+                    static void box(Object value) {}
+                    static void unbox(int value) {}
+                    static void unbox(Object value) {}
+                    static void use(B b, String s) {
+                        accept(b);
+                        accept(s);
+                        int value = 1;
+                        widen(value);
+                        box(value);
+                        Integer boxed = 1;
+                        unbox(boxed);
+                    }
+                }
+                """);
+
+        List<Callable> accept = callsNamed(tree, "accept");
+        assertEquals("A", parameterTypeName(resolved(accept.get(0))));
+        assertInstanceOf(ObjectType.class, parameterType(resolved(accept.get(1))));
+        assertInstanceOf(IntType.class, parameterType(resolved(callsNamed(tree, "widen").getFirst())));
+        assertTrue(parameterType(resolved(callsNamed(tree, "box").getFirst())).isBoxed(),
+                "упаковка в Integer лучше упаковки с приведением к Object");
+        assertInstanceOf(ObjectType.class, parameterType(resolved(callsNamed(tree, "unbox").getFirst())),
+                "Integer приводится к Object без распаковки");
+    }
+
+    private static Type parameterType(FunctionDeclaration declaration) {
+        return declaration.getArguments().getFirst().getType();
     }
 
     @Test

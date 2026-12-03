@@ -5,6 +5,8 @@ import org.vstu.meaningtree.languages.CppTranslator;
 import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
+import org.vstu.meaningtree.nodes.types.NoReturn;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
@@ -344,6 +346,66 @@ public class TypeConversionAnalyzerTests {
         assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
                         ConversionCompatibility.INCOMPATIBLE),
                 initializers(translator.getLatestTypeConversionReport().orElseThrow().checks()));
+    }
+
+    /**
+     * {@code Object} — известный корень иерархии, а не неизвестный тип: к нему приводится любое
+     * значение, в том числе примитив (через упаковку), а обратно — только явно. Объявленный тип
+     * {@code Object} выводом не заменяется типом инициализатора, иначе {@code A back = o} оказалось
+     * бы допустимым.
+     */
+    @Test
+    void javaObjectAcceptsAnyValueAndNarrowsOnlyExplicitly() {
+        JavaTranslator translator = new JavaTranslator(JAVA_CONFIG);
+        var tree = translator.getMeaningTree("""
+                class A {}
+                class Main {
+                    void test(A a, int i, Integer boxed) {
+                        Object fromClass = a;
+                        Object fromPrimitive = i;
+                        Object fromBoxed = boxed;
+                        Object fromString = "text";
+                        Object o = new A();
+                        A back = o;
+                        int unboxed = o;
+                        A cast = (A) o;
+                    }
+                }
+                """);
+
+        List<TypeConversionCheck> checks = translator.getLatestTypeConversionReport().orElseThrow().checks();
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE, ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE, ConversionCompatibility.COMPATIBLE),
+                initializers(checks), "последний — A cast = (A) o: результат приведения уже A");
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE),
+                checks.stream()
+                        .filter(check -> check.siteKind() == ConversionSiteKind.CAST)
+                        .map(TypeConversionCheck::compatibility)
+                        .toList(), "приведение объекта к классу явно допустимо");
+
+        VariableDeclaration declared = tree.iterate().stream()
+                .map(info -> info.node())
+                .filter(VariableDeclaration.class::isInstance)
+                .map(VariableDeclaration.class::cast)
+                .filter(declaration -> declaration.getFirstDeclarator().getIdentifier().toString().equals("o"))
+                .findFirst()
+                .orElseThrow();
+        assertInstanceOf(ObjectType.class, declared.getType(), "объявленный Object не заменяется выведенным A");
+    }
+
+    @Test
+    void nothingButAValueConvertsToObject() {
+        TypeConversionAnalyzer analyzer = new TypeConversionAnalyzer(new JavaTypeConversionSemantics());
+
+        assertFalse(analyzer.isCompatible(new NoReturn(), new ObjectType(), ConversionKind.IMPLICIT));
+        assertTrue(analyzer.isCompatible(new ObjectType(), new ObjectType(), ConversionKind.IMPLICIT));
+        assertTrue(analyzer.isCompatible(new BooleanType(), new ObjectType(), ConversionKind.IMPLICIT));
+        assertFalse(analyzer.isCompatible(new ObjectType(), new BooleanType(), ConversionKind.IMPLICIT));
+        assertTrue(analyzer.isCompatible(new ObjectType(), new BooleanType(), ConversionKind.EXPLICIT));
+        assertEquals(ConversionCompatibility.UNKNOWN, analyzer.compatibility(new UnknownType(), new ObjectType(),
+                ConversionKind.IMPLICIT, null, null, new ScopeTable()), "о невыведенном значении вывод не судит");
     }
 
     /**

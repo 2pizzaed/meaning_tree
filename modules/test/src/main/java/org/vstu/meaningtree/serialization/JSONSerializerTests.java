@@ -52,6 +52,8 @@ import org.vstu.meaningtree.nodes.statements.assignments.ChainedAssignmentStatem
 import org.vstu.meaningtree.nodes.statements.exceptions.ExceptionCatchStatement;
 import org.vstu.meaningtree.nodes.statements.exceptions.RaiseExceptionStatement;
 import org.vstu.meaningtree.nodes.statements.exceptions.components.CatchClause;
+import org.vstu.meaningtree.nodes.types.ObjectType;
+import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
 import org.vstu.meaningtree.nodes.types.builtin.StringType;
@@ -1023,6 +1025,20 @@ public class JSONSerializerTests {
         assertFalse(restored.isEmpty());
         assertTrue(restored.get(0).isImmutable());
         assertFalse(restored.get(0).isCStyleString());
+    }
+
+    /** Java {@code Object} пишется своим видом типа, а {@code var} остаётся неизвестным. */
+    @Test
+    void javaObjectIsWrittenAsObjectTypeAndVarStaysUnknown() {
+        MeaningTree tree = new JavaTranslator(CONFIG).getMeaningTree(
+                "class Main { static Object f(Object o) { var v = unknown(o); return v; } }");
+
+        JsonObject json = new JsonSerializer().serialize(tree);
+        assertTrue(json.toString().contains("\"type\":\"object_type\""));
+
+        MeaningTree restored = new JsonDeserializer().deserializeTree(json);
+        assertEquals(2, nodesOf(restored, ObjectType.class).size(), "тип результата и параметра");
+        assertInstanceOf(UnknownType.class, nodesOf(restored, VariableDeclaration.class).getFirst().getType());
     }
 
     @Test

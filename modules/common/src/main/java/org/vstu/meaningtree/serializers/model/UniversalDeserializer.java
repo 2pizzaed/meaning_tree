@@ -90,7 +90,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
                  "Class", "Enum", "Structure", "Interface",
                  "LiteralType", "TypeAlternatives", "TupleType",
                  "GenericUserType", "GenericClass", "GenericStructure", "GenericInterface",
-                 "UnknownType", "NoReturn" -> deserializeType(serialized);
+                 "UnknownType", "ObjectType", "NoReturn" -> deserializeType(serialized);
             default -> deserializeOther(serialized);
         };
         if (node instanceof HasComputedType computed && serialized.fields.containsKey("realType")) {
@@ -251,6 +251,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "Interface" -> new org.vstu.meaningtree.nodes.types.user.Interface((Identifier) deserialize(serialized.fields.get("name")));
             case "NoReturn" -> new NoReturn();
             case "UnknownType" -> new UnknownType();
+            case "ObjectType" -> new ObjectType();
             case "GenericUserType", "GenericClass", "GenericStructure", "GenericInterface" -> {
                 Identifier name = (Identifier) deserialize(serialized.fields.get("name"));
                 Type[] parameters = deserializeList((SerializedListNode) serialized.fields.get("templateParameters"))

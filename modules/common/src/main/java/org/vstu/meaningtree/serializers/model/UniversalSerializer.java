@@ -233,6 +233,7 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
                 put("type", serialize(arr.getItemType()));
             }});
             case UnknownType unknownType -> new SerializedNode("UnknownType", new HashMap<>(), new HashMap<>());
+            case ObjectType objectType -> new SerializedNode("ObjectType", new HashMap<>(), new HashMap<>());
             case NoReturn noRet -> new SerializedNode("NoReturn", new HashMap<>(), new HashMap<>());
             case Class cls -> new SerializedNode("Class", new HashMap<>() {{
                 put("name", serialize(cls.getQualifiedName()));

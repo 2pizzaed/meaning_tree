@@ -240,6 +240,7 @@ public class JsonNodeTypeClassMapper {
         register("generic_interface", GenericInterface.class);
         register("no_return", NoReturn.class);
         register("unknown_type", UnknownType.class);
+        register("object_type", ObjectType.class);
         register("user_type", UserType.class);
         register("class_type", org.vstu.meaningtree.nodes.types.user.Class.class);
         register("interface_type", Interface.class);

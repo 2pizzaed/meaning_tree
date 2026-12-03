@@ -81,6 +81,7 @@ import org.vstu.meaningtree.nodes.statements.loops.control.GotoStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.JumpStatement;
 import org.vstu.meaningtree.nodes.types.GenericUserType;
 import org.vstu.meaningtree.nodes.types.NoReturn;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
@@ -298,7 +299,7 @@ public class CppViewer extends LanguageViewer {
 
         registerUnsupportedFeature(new NonDirectionalRangeForFeature());
         registerUnsupportedFeature(new PointerToMemberOperatorFeature());
-        registerUnsupportedFeature(new UninferableVariableTypeFeature());
+        registerUnsupportedFeature(new UninferableVariableTypeFeature(() -> !isCMode()));
         registerUnsupportedFeature(new TryFinallyFeature());
         registerUnsupportedFeature(new NonlocalBindingFeature());
         // В Си ссылок нет. Проверка идёт после preprocessTree, то есть после того, как
@@ -2495,7 +2496,11 @@ public class CppViewer extends LanguageViewer {
             case CharacterType characterType -> toStringCharacterType(characterType);
             case BooleanType booleanType -> "bool";
             case NoReturn voidType -> "void";
-            case UnknownType unknown -> "auto";
+            // Общего корня классов нет ни в C++, ни в Си. В C++ неизвестный и любой тип отдаются
+            // выводу компилятора; в Си вывода нет (auto там — класс хранения), и значение
+            // произвольного типа передаётся бестиповым указателем
+            case UnknownType unknown -> isCMode() ? "void *" : "auto";
+            case ObjectType object -> isCMode() ? "void *" : "auto";
             case PointerType ptr -> {
                 if (ptr.getTargetType() instanceof UnknownType) {
                     yield "void *";

@@ -1221,6 +1221,8 @@ export interface CharacterTypeNode extends TypeBase<"character_type"> {
 export type BooleanTypeNode = TypeBase<"boolean_type">;
 export type NoReturnTypeNode = TypeBase<"no_return">;
 export type UnknownTypeNode = TypeBase<"unknown_type">;
+/** Корень иерархии объектов: `Object` в Java, `object` в Python. Известный тип, в отличие от `unknown_type`. */
+export type ObjectTypeNode = TypeBase<"object_type">;
 
 export interface StringTypeNode extends TypeBase<"string_type"> {
     char_size: number;
@@ -1309,6 +1311,7 @@ export type AnyType =
     | BooleanTypeNode
     | NoReturnTypeNode
     | UnknownTypeNode
+    | ObjectTypeNode
     | StringTypeNode
     | PointerTypeNode
     | ReferenceTypeNode
@@ -1716,6 +1719,7 @@ export type NodeTypeName =
     | "generic_interface"
     | "no_return"
     | "unknown_type"
+    | "object_type"
     | "user_type"
     | "class_type"
     | "interface_type"

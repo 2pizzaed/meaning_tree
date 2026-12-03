@@ -3,12 +3,14 @@ package org.vstu.meaningtree.utils.scopes;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.NumericType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 
@@ -90,6 +92,9 @@ public interface OverloadSemantics {
         if (argument.equalsIgnoring(target, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
             return 0;
         }
+        if (target instanceof ObjectType) {
+            return objectCost(argument);
+        }
         Type argumentClass = argument;
         Type targetClass = target;
         if (argument instanceof PointerType argumentPointer && target instanceof PointerType targetPointer) {
@@ -110,6 +115,22 @@ public interface OverloadSemantics {
         int width = destination.getBitsize() - source.getBitsize();
         // Сужение хуже любого расширения: оно теряет значение, а не только точность.
         return categoryPenalty + boxingPenalty + (width < 0 ? 100_000 - width : width);
+    }
+
+    /**
+     * Стоимость приведения к {@link ObjectType} — корню иерархии, то есть самого общего из
+     * допустимых преобразований. Она больше любого расстояния до предка и любого расширения
+     * числа: {@code f(A)} лучше {@code f(Object)} для потомка {@code A}, {@code f(long)} лучше
+     * {@code f(Object)} для {@code int}. Примитив перед этим упаковывается, поэтому для него
+     * объект дороже обёртки ({@code f(Integer)} лучше {@code f(Object)} для {@code int}), а
+     * уже упакованное значение приводится к объекту без распаковки и дешевле её
+     * ({@code f(Object)} лучше {@code f(int)} для {@code Integer}: JLS 15.12.2 сначала ищет
+     * метод без упаковки и распаковки).
+     */
+    private static long objectCost(Type argument) {
+        boolean primitive = argument instanceof ScalarType && !argument.isBoxed();
+        // 5 000 — между расширением числа (меньше 2 000) и упаковкой (10 000)
+        return 5_000 + (primitive ? 10_000 : 0);
     }
 
     private static boolean sameCategory(Type left, Type right) {

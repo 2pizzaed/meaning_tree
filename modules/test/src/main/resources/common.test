@@ -922,6 +922,26 @@ group: SimpleStatements
         c++:
             auto a = 40, b = t, c = "Hello";
 
+    case: ObjectAnnotationBecomesJavaObject
+        main python:
+            o: object = x
+
+        java:
+            Object o = x;
+
+        c++:
+            auto o = x;
+
+    case: JavaObjectNeedsNoPythonAnnotation
+        main java:
+            Object o = x;
+
+        python:
+            o = x
+
+        c++:
+            auto o = x;
+
     case: AugmentedAssignmentStmt
         python:
             a: int = 456

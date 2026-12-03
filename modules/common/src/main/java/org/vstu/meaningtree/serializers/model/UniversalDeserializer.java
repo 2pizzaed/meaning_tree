@@ -23,6 +23,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.interfaces.HasComputedType;
 import org.vstu.meaningtree.nodes.io.FormatInput;
 import org.vstu.meaningtree.nodes.io.FormatPrint;
 import org.vstu.meaningtree.nodes.io.InputCommand;
@@ -36,6 +37,7 @@ import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.nodes.types.containers.*;
 import org.vstu.meaningtree.nodes.types.containers.components.Shape;
 import org.vstu.meaningtree.nodes.types.user.GenericClass;
+import org.vstu.meaningtree.nodes.types.user.GenericStructure;
 import org.vstu.meaningtree.nodes.types.user.Structure;
 import org.vstu.meaningtree.utils.SourceMap;
 import org.vstu.meaningtree.utils.tokens.Token;
@@ -82,9 +84,13 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
                  "OrderedDictionaryType", "UnorderedDictionaryType", "SetType", "UnmodifiableListType",
                  "Class", "Enum", "Structure", "Interface",
                  "LiteralType", "TypeAlternatives", "TupleType",
-                 "GenericClass", "UnknownType", "NoReturn" -> deserializeType(serialized);
+                 "GenericUserType", "GenericClass", "GenericStructure", "GenericInterface",
+                 "UnknownType", "NoReturn" -> deserializeType(serialized);
             default -> deserializeOther(serialized);
         };
+        if (node instanceof HasComputedType computed && serialized.fields.containsKey("realType")) {
+            computed.setRealType((Type) deserialize(serialized.fields.get("realType")));
+        }
         for (AbstractSerializedNode listItem : (SerializedListNode) serialized.fields.getOrDefault("labels", new SerializedListNode())) {
             SerializedLabel label = (SerializedLabel) listItem;
             node.setLabel(label.toObject());
@@ -175,7 +181,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "ArrayNew" -> new ArrayNewExpression(
                     (Type) deserialize(serialized.fields.get("type")),
                     (Shape) deserialize(serialized.fields.get("shape")),
-                    serialized.fields.containsKey("initializer") ? null : new ArrayInitializer((List<Expression>)
+                    !serialized.fields.containsKey("initializer") ? null : new ArrayInitializer((List<Expression>)
                             deserializeList((SerializedListNode) serialized.fields.get("initializer")))
             );
             case "ObjectNew" -> new ObjectNewExpression(
@@ -196,6 +202,16 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
     }
 
     private Node deserializeType(SerializedNode serialized) {
+        Type type = deserializeTypeShape(serialized);
+        for (TypeModifier modifier : TypeModifier.values()) {
+            if (Boolean.TRUE.equals(serialized.values.get(UniversalSerializer.modifierKey(modifier)))) {
+                type.set(modifier, true);
+            }
+        }
+        return type;
+    }
+
+    private Type deserializeTypeShape(SerializedNode serialized) {
         return switch (serialized.nodeName) {
             case "BooleanType" -> new BooleanType();
             case "StringType" -> new StringType(
@@ -206,7 +222,8 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
                             ? (Expression) deserialize(serialized.fields.get("maxLength")) : null);
             case "CharacterType" -> new CharacterType((int) serialized.values.get("size"));
             case "FloatType" -> new FloatType((int) serialized.values.get("size"));
-            case "IntType" -> new IntType((int) serialized.values.get("size"));
+            case "IntType" -> new IntType((int) serialized.values.get("size"),
+                    (boolean) serialized.values.getOrDefault("isUnsigned", false));
             case "PointerType" -> new PointerType((Type) deserialize(serialized.fields.get("type")));
             case "ReferenceType" -> new ReferenceType((Type) deserialize(serialized.fields.get("type")));
             case "ArrayType" -> {
@@ -229,11 +246,18 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "Interface" -> new org.vstu.meaningtree.nodes.types.user.Interface((Identifier) deserialize(serialized.fields.get("name")));
             case "NoReturn" -> new NoReturn();
             case "UnknownType" -> new UnknownType();
-            case "GenericClass" -> new GenericClass(
-                    (Identifier) deserialize(serialized.fields.get("name")),
-                    deserializeList((SerializedListNode) serialized.fields.get("templateParameters")).toArray(new Type[0])
-            );
-            default -> throw new MeaningTreeSerializationException("Unknown type in serializer");
+            case "GenericUserType", "GenericClass", "GenericStructure", "GenericInterface" -> {
+                Identifier name = (Identifier) deserialize(serialized.fields.get("name"));
+                Type[] parameters = deserializeList((SerializedListNode) serialized.fields.get("templateParameters"))
+                        .toArray(new Type[0]);
+                yield switch (serialized.nodeName) {
+                    case "GenericClass" -> new GenericClass(name, parameters);
+                    case "GenericStructure" -> new GenericStructure(name, parameters);
+                    case "GenericInterface" -> new GenericInterface(name, parameters);
+                    default -> new GenericUserType(name, parameters);
+                };
+            }
+            default -> throw new MeaningTreeSerializationException("Unknown type " + serialized.nodeName + " in universal deserializer");
         };
     }
 
@@ -413,7 +437,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
                     "org.vstu.meaningtree.nodes.".concat(serialized.nodeName)
             );
         } catch (ClassNotFoundException e) {
-            throw new MeaningTreeSerializationException("Unsupported serialized node in universal deserializer");
+            throw new MeaningTreeSerializationException("Unsupported serialized node " + serialized.nodeName + " in universal deserializer");
         }
         if (BinaryExpression.class.isAssignableFrom(clazz)) {
             try {

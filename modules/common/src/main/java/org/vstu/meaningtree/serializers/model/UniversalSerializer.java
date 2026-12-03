@@ -24,6 +24,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.NewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
+import org.vstu.meaningtree.nodes.interfaces.HasComputedType;
 import org.vstu.meaningtree.nodes.io.*;
 import org.vstu.meaningtree.nodes.memory.MemoryAllocationCall;
 import org.vstu.meaningtree.nodes.memory.MemoryFreeCall;
@@ -77,6 +78,10 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
             case CastTypeExpression castType -> serialize(castType);
             default -> serializeDefault(node);
         };
+        // Тип, выведенный анализом (тип значения присваивания), входит в равенство узлов
+        if (node instanceof HasComputedType computed && !(computed.getRealType() instanceof UnknownType)) {
+            result.fields.put("realType", serialize(computed.getRealType()));
+        }
         Collection<Label> labels = node.getAllLabels();
         if (!labels.isEmpty()) {
             result.fields.put("labels", serialize(labels));
@@ -153,7 +158,27 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
         }});
     }
 
+    /**
+     * Ключ признака типа в значениях узла: {@code isConst}, {@code isForwardReference},
+     * {@code isBoxed}, {@code isNullable}. Пишутся только присутствующие признаки.
+     */
+    static String modifierKey(TypeModifier modifier) {
+        StringBuilder key = new StringBuilder("is");
+        for (String word : modifier.name().split("_")) {
+            key.append(word.charAt(0)).append(word.substring(1).toLowerCase(Locale.ROOT));
+        }
+        return key.toString();
+    }
+
     public SerializedNode serialize(Type type) {
+        SerializedNode result = serializeTypeShape(type);
+        for (TypeModifier modifier : type.modifiers()) {
+            result.values.put(modifierKey(modifier), true);
+        }
+        return result;
+    }
+
+    private SerializedNode serializeTypeShape(Type type) {
         return switch (type) {
             case BooleanType bool -> new SerializedNode("BooleanType", new HashMap<>());
             case CharacterType chart -> new SerializedNode("CharacterType", new HashMap<>(), new HashMap<>() {{
@@ -185,7 +210,7 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
                 put("type", serialize(arr.getItemType()));
                 put("shape", serialize(arr.getShape()));
             }});
-            case DictionaryType dict -> new SerializedNode("DictionaryType", new HashMap<>() {{
+            case DictionaryType dict -> new SerializedNode(dict.getClass().getSimpleName(), new HashMap<>() {{
                 put("keyType", serialize(dict.getKeyType()));
                 put("valueType", serialize(dict.getValueType()));
             }});
@@ -221,7 +246,7 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
             case Interface cls -> new SerializedNode("Interface", new HashMap<>() {{
                 put("name", serialize(cls.getQualifiedName()));
             }});
-            case GenericClass generic -> new SerializedNode("GenericClass", new HashMap<>() {{
+            case GenericUserType generic -> new SerializedNode(generic.getClass().getSimpleName(), new HashMap<>() {{
                 put("name", serialize(generic.getQualifiedName()));
                 put("templateParameters", serialize(generic.getTypeParameters()));
             }});
@@ -460,8 +485,8 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
     public SerializedNode serialize(Range range) {
         return new SerializedNode(range.getClass().getSimpleName(), new HashMap<>() {{
             if (range.getStart() != null) put("start", serialize(range.getStart()));
-            if (range.getStep() != null) put("stop", serialize(range.getStep()));
-            if (range.getStop() != null) put("step", serialize(range.getStop()));
+            if (range.getStop() != null) put("stop", serialize(range.getStop()));
+            if (range.getStep() != null) put("step", serialize(range.getStep()));
         }}, new HashMap<>() {{
             put("isExcludingStart", range.isExcludingStart());
             put("isExcludingEnd", range.isExcludingEnd());

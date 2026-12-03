@@ -28,6 +28,13 @@ StringWriter writer = new StringWriter();
 model.write(writer, "RDF/XML");
 ```
 
+RDF строится поверх устаревшего Universal-формата (`UniversalSerializer` /
+`UniversalDeserializer`): каждый узел становится ресурсом, его поля — дочерними ресурсами, значения —
+типизированными литералами. Поэтому RDF умеет то же, что Universal: выражения и типы, но не
+операторы и объявления. Признаки типа хранятся значениями `isConst`, `isForwardReference`,
+`isBoxed`, `isNullable` (пишутся только присутствующие), тип, выведенный для присваивания, —
+полем `realType`. Круговой проход в обоих форматах CLI проверяет `UniversalSerializerTests`.
+
 ## Архитектура
 
 ### IOAliases

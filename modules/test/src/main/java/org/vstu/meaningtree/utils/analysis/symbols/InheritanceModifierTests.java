@@ -19,11 +19,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Явное переопределение ({@code @Override} в Java, {@code override} в C++) — один модификатор
- * {@link DeclarationModifier#OVERRIDE}, а виртуальность метода вычисляется по модификаторам и
- * связи с переопределённым методом.
+ * Модификаторы наследования одинаковы для языков: {@code @Override} в Java и {@code override} в
+ * C++ — {@link DeclarationModifier#OVERRIDE}, {@code final} метода и класса —
+ * {@link DeclarationModifier#FINAL}. Виртуальность метода вычисляется по модификаторам и связи с
+ * переопределённым методом.
  */
-class OverrideDeclarationTests {
+class InheritanceModifierTests {
     private static final Map<String, Object> CONFIG = Map.of("translationUnitMode", "full", "skipErrors", false);
 
     private static final String JAVA = """
@@ -135,6 +136,59 @@ class OverrideDeclarationTests {
         MethodDeclaration restored = (MethodDeclaration) new JsonDeserializer().deserialize(override);
         assertEquals(methods.get("B.f").getModifiers(), restored.getModifiers());
         assertTrue(restored.isVirtual());
+    }
+
+    /** {@code final} в C++ допустим только у виртуального метода; закрытый метод Java его теряет. */
+    @Test
+    void finalIsOneModifierForMethodsAndClasses() {
+        String java = """
+                final class B extends A {
+                    public final int f(int x) { return x; }
+                    private final int g() { return 1; }
+                    static final int h() { return 2; }
+                }
+                """;
+        MeaningTree tree = new JavaTranslator(CONFIG).getMeaningTree(java);
+        Map<String, MethodDeclaration> methods = methods(tree);
+
+        assertTrue(methods.get("B.f").getModifiers().contains(DeclarationModifier.FINAL));
+        assertTrue(methods.get("B.f").isVirtual());
+        assertFalse(methods.get("B.g").isVirtual(), "закрытый final не виртуален");
+        assertFalse(methods.get("B.h").isVirtual(), "статический final не виртуален");
+
+        String cpp = new CppTranslator(CONFIG).getCode(tree);
+        assertTrue(cpp.contains("class B final : public A"), cpp);
+        assertTrue(cpp.contains("int f(int x) final"), cpp);
+        assertFalse(cpp.contains("int g() final"), cpp);
+
+        Map<String, MethodDeclaration> fromCpp = methods(new CppTranslator(CONFIG).getMeaningTree("""
+                class B final : public A {
+                public:
+                    int f(int x) final { return x; }
+                };
+                """));
+        assertTrue(fromCpp.get("B.f").getModifiers().contains(DeclarationModifier.FINAL));
+        assertTrue(fromCpp.get("B.f").isVirtual(), "final в C++ бывает только у виртуального метода");
+    }
+
+    @Test
+    void jsonWritesFinalAndStillReadsTheFormerConst() {
+        MethodDeclaration method = methods(new JavaTranslator(CONFIG).getMeaningTree("""
+                class B {
+                    public final int f(int x) { return x; }
+                }
+                """)).get("B.f");
+
+        JsonObject json = new JsonSerializer().serialize(method);
+        assertTrue(contains(json.getAsJsonArray("modifiers"), "final"));
+        assertFalse(contains(json.getAsJsonArray("modifiers"), "const"));
+
+        JsonArray legacy = new JsonArray();
+        legacy.add("public");
+        legacy.add("const");
+        json.add("modifiers", legacy);
+        MethodDeclaration restored = (MethodDeclaration) new JsonDeserializer().deserialize(json);
+        assertTrue(restored.getModifiers().contains(DeclarationModifier.FINAL));
     }
 
     private static void assertRoundTripKeeps(LanguageTranslator translator, String code, String marker) {

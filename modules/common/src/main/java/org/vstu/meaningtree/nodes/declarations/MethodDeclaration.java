@@ -115,6 +115,9 @@ public class MethodDeclaration extends FunctionDeclaration implements NestedDecl
      * в C++ {@code void f()} в наследнике виртуален, если {@code f} виртуален в базе, хотя
      * {@code virtual} при нём не написан.
      * <p>
+     * {@code final} в C++ разрешён только у виртуального метода, поэтому тоже делает его виртуальным;
+     * закрытый или статический {@code final} в Java виртуальным не становится.
+     * <p>
      * Языки с виртуальными по умолчанию методами (Java, Python) ставят {@link DeclarationModifier#VIRTUAL}
      * при разборе. Метод, совпавший по сигнатуре с невиртуальным методом базы C++, связан с ним
      * через {@link #getOverriddenFrom()}, но виртуальным не считается: это сокрытие, а не
@@ -131,6 +134,11 @@ public class MethodDeclaration extends FunctionDeclaration implements NestedDecl
         if (modifiers.contains(DeclarationModifier.VIRTUAL)
                 || modifiers.contains(DeclarationModifier.ABSTRACT)
                 || modifiers.contains(DeclarationModifier.OVERRIDE)) {
+            return true;
+        }
+        if (modifiers.contains(DeclarationModifier.FINAL)
+                && !modifiers.contains(DeclarationModifier.STATIC)
+                && !modifiers.contains(DeclarationModifier.PRIVATE)) {
             return true;
         }
         return overriddenFrom.stream().anyMatch(ancestor -> ancestor.isVirtual(visited));

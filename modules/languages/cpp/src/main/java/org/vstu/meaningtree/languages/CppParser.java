@@ -575,10 +575,14 @@ public class CppParser extends LanguageParser {
         }
         List<Type> parents = fromBaseClasses(baseClassClause);
         Identifier qualifiedName = qualifiedClassName(node, className);
+        // class A final : public B — от класса нельзя наследоваться
+        List<DeclarationModifier> classModifiers = hasVirtualSpecifier(node, "final")
+                ? List.of(DeclarationModifier.FINAL)
+                : List.of();
         ClassDeclaration declaration = isStructure
-                ? StructureDeclaration.withTypeNode(List.of(), className, List.of(),
+                ? StructureDeclaration.withTypeNode(classModifiers, className, List.of(),
                         new Structure(qualifiedName), parents.toArray(Type[]::new))
-                : ClassDeclaration.withTypeNode(List.of(), className, List.of(),
+                : ClassDeclaration.withTypeNode(classModifiers, className, List.of(),
                         new Class(qualifiedName), parents.toArray(Type[]::new));
 
         TSNode body = node.getChildByFieldName("body");
@@ -612,7 +616,7 @@ public class CppParser extends LanguageParser {
             }
         }
 
-        if (!isStructure && isSemanticInterface(members)) {
+        if (!isStructure && isSemanticInterface(declaration, members)) {
             InterfaceDeclaration interfaceDeclaration = new InterfaceDeclaration(
                     declaration.getModifiers(), declaration.getName(), parents.toArray(Type[]::new));
             interfaceDeclaration.remap(declaration);
@@ -766,6 +770,9 @@ public class CppParser extends LanguageParser {
         if (hasVirtualSpecifier(declarator, "override")) {
             modifiers.add(DeclarationModifier.OVERRIDE);
         }
+        if (hasVirtualSpecifier(declarator, "final")) {
+            modifiers.add(DeclarationModifier.FINAL);
+        }
 
         CompoundStatement body = fromBlock(node.getChildByFieldName("body"));
         if (type.isNull()) {
@@ -817,6 +824,9 @@ public class CppParser extends LanguageParser {
         if (hasVirtualSpecifier(functionDeclarator, "override")) {
             modifiers.add(DeclarationModifier.OVERRIDE);
         }
+        if (hasVirtualSpecifier(functionDeclarator, "final")) {
+            modifiers.add(DeclarationModifier.FINAL);
+        }
         if (hasStorageSpecifier(node, "static")) {
             modifiers.add(DeclarationModifier.STATIC);
         }
@@ -857,7 +867,12 @@ public class CppParser extends LanguageParser {
         return new TSNode();
     }
 
-    private boolean isSemanticInterface(List<Node> members) {
+    private boolean isSemanticInterface(ClassDeclaration classDeclaration, List<Node> members) {
+        // От final-класса нельзя наследоваться, final-метод нельзя переопределить: интерфейсом
+        // такой класс не будет
+        if (classDeclaration.getModifiers().contains(DeclarationModifier.FINAL)) {
+            return false;
+        }
         if (members.isEmpty() || members.stream().anyMatch(member ->
                 !(member instanceof MethodDeclaration) && !(member instanceof MethodDefinition))) {
             return false;
@@ -867,6 +882,7 @@ public class CppParser extends LanguageParser {
                         : ((MethodDefinition) member).getDeclaration())
                 .anyMatch(method -> !method.getModifiers().contains(DeclarationModifier.PUBLIC)
                         || method.getModifiers().contains(DeclarationModifier.STATIC)
+                        || method.getModifiers().contains(DeclarationModifier.FINAL)
                         || (!method.getModifiers().contains(DeclarationModifier.VIRTUAL)
                         && !method.getModifiers().contains(DeclarationModifier.ABSTRACT)))) {
             return false;

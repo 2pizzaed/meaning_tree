@@ -1401,10 +1401,10 @@ public class JavaViewer extends LanguageViewer {
     private String toStringFieldDeclaration(FieldDeclaration decl) {
         StringBuilder builder = new StringBuilder();
 
-        // final константного поля печатает объявление по типу; модификатор CONST при константном
+        // final константного поля печатает объявление по типу; модификатор FINAL при константном
         // типе (дерево, собранное не разбором Java) дал бы его второй раз
         List<DeclarationModifier> fieldModifiers = decl.getType() != null && decl.getType().isConst()
-                ? decl.getModifiers().stream().filter(modifier -> modifier != DeclarationModifier.CONST).toList()
+                ? decl.getModifiers().stream().filter(modifier -> modifier != DeclarationModifier.FINAL).toList()
                 : decl.getModifiers();
         String modifiers = toString(fieldModifiers);
         builder.append(modifiers);
@@ -1429,7 +1429,7 @@ public class JavaViewer extends LanguageViewer {
                 DeclarationModifier.PRIVATE,
                 DeclarationModifier.STATIC,
                 DeclarationModifier.ABSTRACT,
-                DeclarationModifier.CONST
+                DeclarationModifier.FINAL
         );
         for (DeclarationModifier modifier : canonicalOrder) {
             if (!modifiers.contains(modifier)) {
@@ -1441,7 +1441,7 @@ public class JavaViewer extends LanguageViewer {
                         case PRIVATE -> "private";
                         case PROTECTED -> "protected";
                         case ABSTRACT -> "abstract";
-                        case CONST -> "final";
+                        case FINAL -> "final";
                         case STATIC -> "static";
                         default -> throw new IllegalArgumentException();
                     }

@@ -6,7 +6,12 @@ public enum DeclarationModifier {
     PROTECTED,
     ABSTRACT,
     VIRTUAL,
-    CONST,
+    /**
+     * Метод нельзя переопределить, от класса нельзя наследоваться: {@code final} в Java и C++.
+     * Константность переменной и поля сюда не входит, она хранится в типе
+     * ({@code Type.isConst()}): {@code final int x} в Java записывается как {@code const int x}.
+     */
+    FINAL,
     STATIC,
     /**
      * Метод объявлен переопределяющим в исходном коде: {@code @Override} в Java, {@code override}

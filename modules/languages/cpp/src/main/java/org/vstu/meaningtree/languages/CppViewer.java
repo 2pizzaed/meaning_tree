@@ -436,6 +436,9 @@ public class CppViewer extends LanguageViewer {
     private String toStringClassDeclarationAs(ClassDeclaration declaration, boolean asStruct) {
         StringBuilder builder = new StringBuilder(asStruct ? "struct " : "class ");
         builder.append(toString(declaration.getName()));
+        if (declaration.getModifiers().contains(DeclarationModifier.FINAL)) {
+            builder.append(" final");
+        }
         if (!declaration.getParents().isEmpty()) {
             builder.append(" : ");
             builder.append(declaration.getParents().stream()
@@ -679,6 +682,10 @@ public class CppViewer extends LanguageViewer {
         builder.append(toStringFunctionDeclaration(declaration));
         if (declaration.getModifiers().contains(DeclarationModifier.OVERRIDE)) {
             builder.append(" override");
+        }
+        // final в C++ допустим только у виртуального метода: закрытый final из Java его теряет
+        if (declaration.getModifiers().contains(DeclarationModifier.FINAL) && declaration.isVirtual()) {
+            builder.append(" final");
         }
         if (declaration.getModifiers().contains(DeclarationModifier.ABSTRACT)) {
             builder.append(" = 0");

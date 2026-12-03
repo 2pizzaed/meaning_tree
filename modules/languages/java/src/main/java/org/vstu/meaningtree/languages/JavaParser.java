@@ -951,7 +951,7 @@ public class JavaParser extends LanguageParser {
             modifiers.addAll(fromModifiers(annotations, node.getChild(currentChildIndex)));
         }
 
-        modifiers.remove(DeclarationModifier.CONST);
+        modifiers.remove(DeclarationModifier.FINAL);
         VariableDeclaration declaration = fromVariableDeclarationTSNode(node);
         var result = new FieldDeclaration(declaration.getType(), modifiers, declaration.getDeclarators());
         result.setAnnotations(annotations);
@@ -988,7 +988,7 @@ public class JavaParser extends LanguageParser {
                         case "private" -> DeclarationModifier.PRIVATE;
                         case "protected" -> DeclarationModifier.PROTECTED;
                         case "abstract" -> DeclarationModifier.ABSTRACT;
-                        case "final" -> DeclarationModifier.CONST;
+                        case "final" -> DeclarationModifier.FINAL;
                         case "static" -> DeclarationModifier.STATIC;
                         default -> throw new IllegalArgumentException("Unknown identifier: %s".formatted(node.getChild(i).getType()));
                     }
@@ -1751,7 +1751,7 @@ public class JavaParser extends LanguageParser {
 
         // final у переменной и поля — это константность значения, а не отдельный модификатор:
         // так же записывается const в C++. Иначе final хранился дважды и дважды печатался
-        if (modifiers.contains(DeclarationModifier.CONST)) {
+        if (modifiers.contains(DeclarationModifier.FINAL)) {
             type.setConst(true);
         }
 

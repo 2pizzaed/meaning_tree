@@ -2732,6 +2732,26 @@ group: Functions
 
 
 group: StructuresOOP
+    case: FinalClassAndMethod
+        java:
+            final class B extends A {
+                @Override
+                public final int f(int x) {
+                    return x;
+                }
+            }
+
+        c++:
+            class B final : public A
+            {
+                public:
+                    virtual int f(int x) override final
+                    {
+                        return x;
+                    }
+            };
+
+
     case: ClassWithConstantFields
         java:
             class A {

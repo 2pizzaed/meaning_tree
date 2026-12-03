@@ -43,6 +43,19 @@ public interface TypeConversionSemantics {
             @Nullable Expression value,
             @NotNull ScopeTable scope);
 
+    /**
+     * Может ли значение типа {@code target} получить литерал {@code null} ({@code None},
+     * {@code nullptr}). Литерал отдельного типа не имеет — вывод типов даёт ему неизвестный, —
+     * поэтому решение принимается по самому целевому типу.
+     * <p>
+     * По умолчанию {@link ConversionCompatibility#UNKNOWN}: без правил языка нельзя сказать,
+     * ссылочный ли тип.
+     */
+    @NotNull
+    default ConversionCompatibility nullCompatibility(@NotNull Type target) {
+        return ConversionCompatibility.UNKNOWN;
+    }
+
     static TypeConversionSemantics common() {
         return (source, target, kind, siteKind, value, scope) -> Optional.empty();
     }

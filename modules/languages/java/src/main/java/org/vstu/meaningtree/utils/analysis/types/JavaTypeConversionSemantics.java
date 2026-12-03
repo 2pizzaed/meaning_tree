@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.literals.IntegerLiteral;
+import org.vstu.meaningtree.nodes.types.NoReturn;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionCompatibility;
@@ -32,6 +33,16 @@ public final class JavaTypeConversionSemantics implements TypeConversionSemantic
             return Optional.of(boxingCompatibility(source, target, siteKind, value));
         }
         return Optional.of(primitiveCompatibility(source, target, kind, siteKind, value));
+    }
+
+    /**
+     * В Java {@code null} принимает любой ссылочный тип, в том числе упакованный примитив, и не
+     * принимает примитив и {@code void}.
+     */
+    @Override
+    public @NotNull ConversionCompatibility nullCompatibility(@NotNull Type target) {
+        boolean primitive = isPrimitive(target) && !target.isBoxed();
+        return verdict(!primitive && !(target instanceof NoReturn));
     }
 
     private ConversionCompatibility primitiveCompatibility(

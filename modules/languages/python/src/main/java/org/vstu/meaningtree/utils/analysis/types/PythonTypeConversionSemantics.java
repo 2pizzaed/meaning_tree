@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.types.OptionalType;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
@@ -41,6 +42,17 @@ public final class PythonTypeConversionSemantics implements TypeConversionSemant
             return Optional.of(verdict(target instanceof IntType || target instanceof FloatType));
         }
         return Optional.of(verdict(source instanceof IntType && target instanceof FloatType));
+    }
+
+    /**
+     * {@code None} допустим там, где аннотация разрешает его явно ({@code Optional[T]},
+     * {@code T | None}). Для прочих аннотаций ответа нет, хотя по правилам типизации это ошибка:
+     * парсер хранит голую аннотацию {@code x: int} как объявление со значением {@code None}, и
+     * отличить её от явного {@code x: int = None} нельзя.
+     */
+    @Override
+    public @NotNull ConversionCompatibility nullCompatibility(@NotNull Type target) {
+        return target instanceof OptionalType ? ConversionCompatibility.COMPATIBLE : ConversionCompatibility.UNKNOWN;
     }
 
     private boolean isPythonPrimitive(Type type) {

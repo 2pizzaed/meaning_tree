@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
@@ -85,7 +86,15 @@ public class TypeConversionAnalyzer {
 
         // Неизвестный тип отсекается до языковых правил: ни одно из них не может обоснованно
         // высказаться о типе, которого анализ не вывел.
-        if (source instanceof UnknownType || target instanceof UnknownType) {
+        if (target instanceof UnknownType) {
+            return ConversionCompatibility.UNKNOWN;
+        }
+        // У литерала null нет своего типа (вывод даёт неизвестный), поэтому он узнаётся по
+        // выражению, а ответ зависит только от целевого типа
+        if (value instanceof NullLiteral) {
+            return semantics.nullCompatibility(target);
+        }
+        if (source instanceof UnknownType) {
             return ConversionCompatibility.UNKNOWN;
         }
         return semantics.overrideCompatibility(source, target, kind, siteKind, value, scope)

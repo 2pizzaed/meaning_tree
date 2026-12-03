@@ -5,6 +5,10 @@ import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.types.UnknownType;
+import org.vstu.meaningtree.nodes.types.OptionalType;
+import org.vstu.meaningtree.nodes.types.builtin.PointerType;
+import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
+import org.vstu.meaningtree.utils.scopes.ScopeTable;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
@@ -199,6 +203,50 @@ public class TypeConversionAnalyzerTests {
 
         assertEquals(2, arguments.size(), arguments.toString());
         assertTrue(arguments.stream().allMatch(TypeConversionAnalyzerTests::isCompatible), arguments.toString());
+    }
+
+    /**
+     * У литерала {@code null} нет своего типа, и раньше любая его передача давала «неизвестно»:
+     * даже {@code int primitive = null}, которое Java не компилирует.
+     */
+    @Test
+    void javaNullFitsReferenceAndBoxedTypesButNotPrimitives() {
+        JavaTranslator translator = new JavaTranslator(JAVA_CONFIG);
+        translator.getMeaningTree("""
+                class Main {
+                    void test() {
+                        Integer boxed = null;
+                        String text = null;
+                        int primitive = null;
+                    }
+                }
+                """);
+
+        List<ConversionCompatibility> initializers = translator.getLatestTypeConversionReport().orElseThrow()
+                .checks().stream()
+                .filter(check -> check.siteKind() == ConversionSiteKind.INITIALIZER)
+                .map(TypeConversionCheck::compatibility)
+                .toList();
+
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.COMPATIBLE,
+                ConversionCompatibility.INCOMPATIBLE), initializers);
+    }
+
+    @Test
+    void nullRulesOfOtherLanguagesAnswerOnlyWhatTheyKnow() {
+        assertEquals(ConversionCompatibility.UNKNOWN,
+                nullTo(new TypeConversionAnalyzer(), new IntType()), "общие правила не знают, ссылочный ли тип");
+        TypeConversionAnalyzer cpp = new TypeConversionAnalyzer(new CppTypeConversionSemantics());
+        assertEquals(ConversionCompatibility.COMPATIBLE, nullTo(cpp, new PointerType(new IntType())));
+        assertEquals(ConversionCompatibility.UNKNOWN, nullTo(cpp, new IntType()), "литерал может быть NULL, а это 0");
+        TypeConversionAnalyzer python = new TypeConversionAnalyzer(new PythonTypeConversionSemantics());
+        assertEquals(ConversionCompatibility.COMPATIBLE, nullTo(python, new OptionalType(new IntType())));
+        assertEquals(ConversionCompatibility.UNKNOWN, nullTo(python, new IntType()));
+    }
+
+    private static ConversionCompatibility nullTo(TypeConversionAnalyzer analyzer, Type target) {
+        return analyzer.compatibility(new UnknownType(), target, ConversionKind.IMPLICIT,
+                ConversionSiteKind.INITIALIZER, new NullLiteral(), new ScopeTable());
     }
 
     private static boolean isCompatible(TypeConversionCheck check) {

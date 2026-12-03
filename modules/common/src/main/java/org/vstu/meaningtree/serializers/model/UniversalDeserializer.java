@@ -86,7 +86,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "BooleanType", "StringType", "CharacterType",
                  "FloatType", "IntType", "PointerType",
                  "ReferenceType", "ArrayType", "ListType",
-                 "OrderedDictionaryType", "UnorderedDictionaryType", "SetType", "UnmodifiableListType",
+                 "DictionaryType", "OrderedDictionaryType", "UnorderedDictionaryType", "SetType", "UnmodifiableListType",
                  "Class", "Enum", "Structure", "Interface",
                  "LiteralType", "TypeAlternatives", "TupleType",
                  "GenericUserType", "GenericClass", "GenericStructure", "GenericInterface",
@@ -240,7 +240,9 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "UnmodifiableListType" -> new UnmodifiableListType((Type) deserialize(serialized.fields.get("type")));
             case "UnorderedDictionaryType" -> new UnorderedDictionaryType((Type) deserialize(serialized.fields.get("keyType")),
                     (Type) deserialize(serialized.fields.get("valueType")));
-            case "OrderedDictionaryType" -> new OrderedDictionaryType((Type) deserialize(serialized.fields.get("keyType")),
+            // "DictionaryType" - имя из формата до разделения на упорядоченный и неупорядоченный словарь
+            // (ветка expr-stable); как и в JsonDeserializer, читается как упорядоченный
+            case "DictionaryType", "OrderedDictionaryType" -> new OrderedDictionaryType((Type) deserialize(serialized.fields.get("keyType")),
                     (Type) deserialize(serialized.fields.get("valueType")));
             case "Class" -> new org.vstu.meaningtree.nodes.types.user.Class((Identifier) deserialize(serialized.fields.get("name")));
             case "LiteralType" -> new LiteralType((Literal) deserialize(serialized.fields.get("literal")));

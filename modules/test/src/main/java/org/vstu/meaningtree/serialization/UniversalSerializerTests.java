@@ -30,6 +30,7 @@ import org.vstu.meaningtree.nodes.types.user.GenericStructure;
 import org.vstu.meaningtree.nodes.types.user.Interface;
 import org.vstu.meaningtree.nodes.types.user.Structure;
 import org.vstu.meaningtree.iterators.utils.NodeIterable;
+import org.vstu.meaningtree.serializers.model.SerializedNode;
 import org.vstu.meaningtree.serializers.model.UniversalDeserializer;
 import org.vstu.meaningtree.serializers.model.UniversalSerializer;
 import org.vstu.meaningtree.serializers.rdf.RDFDeserializer;
@@ -39,6 +40,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -189,6 +191,21 @@ public class UniversalSerializerTests {
             list.add(new Expr("c++", code));
         }
         return list;
+    }
+
+    /**
+     * Формат ветки expr-stable: до разделения на упорядоченный и неупорядоченный словарь тип назывался
+     * просто {@code DictionaryType}. Такие данные должны читаться, а не падать на неизвестном узле.
+     */
+    @Test
+    void legacyDictionaryTypeIsReadAsOrdered() {
+        SerializedNode legacy = new SerializedNode("DictionaryType", new HashMap<>() {{
+            put("keyType", new SerializedNode("IntType", new HashMap<>(), new HashMap<>() {{ put("size", 32); }}));
+            put("valueType", new SerializedNode("BooleanType", new HashMap<>()));
+        }});
+
+        assertEquals(new OrderedDictionaryType(new IntType(32), new BooleanType()),
+                new UniversalDeserializer().deserialize(legacy));
     }
 
     /** NodeIterable, не являющийся узлом или деревом, не сериализуется: исключение, а не бесконечная рекурсия. */

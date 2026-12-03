@@ -6,13 +6,17 @@ import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
+import org.vstu.meaningtree.nodes.types.GenericUserType;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.UnknownType;
+import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
+import org.vstu.meaningtree.utils.scopes.ScopeLookupMode;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /** Checks language-aware compatibility of explicit and implicit type conversions. */
 public class TypeConversionAnalyzer {
@@ -104,7 +108,7 @@ public class TypeConversionAnalyzer {
             return nullableCompatibility(source, target, kind, siteKind, value, scope);
         }
         return semantics.overrideCompatibility(source, target, kind, siteKind, value, scope)
-                .orElseGet(() -> commonCompatibility(source, target, kind));
+                .orElseGet(() -> commonCompatibility(source, target, kind, scope));
     }
 
     /**
@@ -140,10 +144,67 @@ public class TypeConversionAnalyzer {
         return new TypeConversionSiteAnalyzer(this, tree, scope).analyze();
     }
 
-    private ConversionCompatibility commonCompatibility(Type source, Type target, ConversionKind kind) {
-        return commonlyAllowed(source, target, kind)
-                ? ConversionCompatibility.COMPATIBLE
-                : ConversionCompatibility.INCOMPATIBLE;
+    private ConversionCompatibility commonCompatibility(Type source, Type target, ConversionKind kind, ScopeTable scope) {
+        return inheritanceCompatibility(source, target, kind, scope)
+                .orElseGet(() -> commonlyAllowed(source, target, kind)
+                        ? ConversionCompatibility.COMPATIBLE
+                        : ConversionCompatibility.INCOMPATIBLE);
+    }
+
+    /**
+     * Преобразование между классами одной иерархии — общее для Java, C++ и Python:
+     * <ul>
+     *     <li>к предку — допустимо всегда: объект подкласса и есть объект предка (в C++ по
+     *     значению — со срезкой, через указатель — без неё);</li>
+     *     <li>к потомку — только явно: объект предка может им не быть;</li>
+     *     <li>между несвязанными классами неявно — недопустимо, но только если все предки
+     *     исходного класса объявлены во фрагменте. Предок из библиотеки ({@code extends
+     *     Exception}) мог бы оказаться и целевым типом, поэтому иначе ответ — «неизвестно».</li>
+     * </ul>
+     * В C++ правило проходит и через один уровень указателя: {@code B*} к {@code A*}. Обобщённые
+     * типы связаны иерархией без учёта аргументов, и проверить аргументы она не может.
+     *
+     * @return пусто, если это не преобразование между разными пользовательскими типами
+     */
+    private Optional<ConversionCompatibility> inheritanceCompatibility(
+            Type source, Type target, ConversionKind kind, ScopeTable scope) {
+        if (source instanceof PointerType sourcePointer && target instanceof PointerType targetPointer) {
+            source = sourcePointer.getTargetType();
+            target = targetPointer.getTargetType();
+        }
+        if (!(source instanceof UserType sourceClass) || !(target instanceof UserType targetClass)
+                || sourceClass.hasSameName(targetClass)) {
+            return Optional.empty();
+        }
+        boolean generic = sourceClass instanceof GenericUserType || targetClass instanceof GenericUserType;
+        if (scope.isSubtypeOf(sourceClass, targetClass)) {
+            return Optional.of(generic ? ConversionCompatibility.UNKNOWN : ConversionCompatibility.COMPATIBLE);
+        }
+        if (scope.isSubtypeOf(targetClass, sourceClass)) {
+            if (kind == ConversionKind.IMPLICIT) {
+                return Optional.of(ConversionCompatibility.INCOMPATIBLE);
+            }
+            return Optional.of(generic ? ConversionCompatibility.UNKNOWN : ConversionCompatibility.COMPATIBLE);
+        }
+        // Явное приведение к несвязанному типу в Java допустимо, если это интерфейс, — оставляем
+        // вопрос открытым, а не разбираем виды типов
+        if (kind == ConversionKind.IMPLICIT && hierarchyIsComplete(sourceClass, scope)) {
+            return Optional.of(ConversionCompatibility.INCOMPATIBLE);
+        }
+        return Optional.of(ConversionCompatibility.UNKNOWN);
+    }
+
+    /** Объявлены ли во фрагменте сам класс и все его предки: только тогда их список полон. */
+    private static boolean hierarchyIsComplete(UserType type, ScopeTable scope) {
+        if (scope.findTypeDeclaration(type, ScopeLookupMode.GLOBAL).isEmpty()) {
+            return false;
+        }
+        for (UserType ancestor : scope.ancestors(type)) {
+            if (scope.findTypeDeclaration(ancestor, ScopeLookupMode.GLOBAL).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean commonlyAllowed(Type source, Type target, ConversionKind kind) {

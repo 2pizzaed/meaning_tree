@@ -1,6 +1,7 @@
 package org.vstu.meaningtree.analysis;
 
 import org.junit.jupiter.api.Test;
+import org.vstu.meaningtree.languages.CppTranslator;
 import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
@@ -260,6 +261,68 @@ public class TypeConversionAnalyzerTests {
     private static Type nullable(Type type) {
         type.setNullable(true);
         return type;
+    }
+
+    /**
+     * Объект подкласса — объект предка: к предку можно неявно, к потомку только явно. Несвязанные
+     * классы несовместимы, только если иерархия исходного класса целиком во фрагменте: предок
+     * из библиотеки мог бы оказаться и целевым типом.
+     */
+    @Test
+    void javaClassesConvertAlongTheHierarchy() {
+        JavaTranslator translator = new JavaTranslator(JAVA_CONFIG);
+        translator.getMeaningTree("""
+                class A {}
+                class B extends A {}
+                class C {}
+                class Failure extends Exception {}
+                class Main {
+                    void test(A a, B b, C c, Failure failure) {
+                        A up = b;
+                        B down = a;
+                        B cast = (B) a;
+                        A unrelated = c;
+                        A unknownAncestry = failure;
+                        Exception libraryParent = failure;
+                    }
+                }
+                """);
+
+        List<TypeConversionCheck> checks = translator.getLatestTypeConversionReport().orElseThrow().checks();
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE, ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.UNKNOWN, ConversionCompatibility.COMPATIBLE),
+                checks.stream()
+                        .filter(check -> check.siteKind() == ConversionSiteKind.INITIALIZER)
+                        .map(TypeConversionCheck::compatibility)
+                        .toList());
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE),
+                checks.stream()
+                        .filter(check -> check.siteKind() == ConversionSiteKind.CAST)
+                        .map(TypeConversionCheck::compatibility)
+                        .toList(), "приведение вниз явно допустимо");
+    }
+
+    @Test
+    void cppPointerToDerivedConvertsToPointerToBase() {
+        CppTranslator translator = new CppTranslator(Map.of("translationUnitMode", "full", "skipErrors", false));
+        translator.getMeaningTree("""
+                class A {};
+                class B : public A {};
+                int main() {
+                    B* derived = nullptr;
+                    A* base = derived;
+                    B* back = base;
+                    return 0;
+                }
+                """);
+
+        assertEquals(List.of(ConversionCompatibility.COMPATIBLE, ConversionCompatibility.INCOMPATIBLE),
+                translator.getLatestTypeConversionReport().orElseThrow().checks().stream()
+                        .filter(check -> check.siteKind() == ConversionSiteKind.INITIALIZER)
+                        .filter(check -> !(check.sourceType() instanceof UnknownType))
+                        .map(TypeConversionCheck::compatibility)
+                        .toList());
     }
 
     private static ConversionCompatibility nullTo(TypeConversionAnalyzer analyzer, Type target) {

@@ -12,6 +12,7 @@ import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
+import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
 
 import java.util.ArrayList;
@@ -231,6 +232,32 @@ class OverloadCallResolverTests {
         FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
         assertEquals(32, ((IntType) declaration.getArguments().getFirst().getType()).getBitsize(),
                 "const int совпадает с int точно, а не через расширение");
+    }
+
+    /** Ближний предок лучше дальнего: так выбирают и Java (самый специфичный метод), и C++. */
+    @Test
+    void prefersTheClosestAncestorParameter() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A {}
+                class B extends A {}
+                class C extends B {}
+                class Main {
+                    static void accept(A value) {}
+                    static void accept(B value) {}
+                    static void use(C c, A a) {
+                        accept(c);
+                        accept(a);
+                    }
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "accept");
+        assertEquals("B", parameterTypeName(resolved(calls.get(0))));
+        assertEquals("A", parameterTypeName(resolved(calls.get(1))));
+    }
+
+    private static String parameterTypeName(FunctionDeclaration declaration) {
+        return ((UserType) declaration.getArguments().getFirst().getType()).getName().toString();
     }
 
     @Test

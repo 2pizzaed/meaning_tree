@@ -59,6 +59,35 @@ public class TypeHierarchy implements Serializable {
                 || ancestorNames(possibleSubtype.getQualifiedName()).contains(parent);
     }
 
+    /**
+     * Число шагов наследования от типа до предка по кратчайшему пути: 0 для самого типа,
+     * {@code -1}, если это не предок. Ближний предок для перегрузок лучше дальнего.
+     */
+    public int distance(@NotNull UserType possibleSubtype, @NotNull UserType possibleParent) {
+        Identifier target = possibleParent.getQualifiedName();
+        Identifier start = possibleSubtype.getQualifiedName();
+        if (start.equals(target)) {
+            return 0;
+        }
+        Set<Identifier> seen = new HashSet<>(Set.of(start));
+        List<Identifier> level = List.of(start);
+        for (int distance = 1; !level.isEmpty(); distance++) {
+            List<Identifier> next = new ArrayList<>();
+            for (Identifier name : level) {
+                for (Identifier parent : parentNames.getOrDefault(name, Set.of())) {
+                    if (parent.equals(target)) {
+                        return distance;
+                    }
+                    if (seen.add(parent)) {
+                        next.add(parent);
+                    }
+                }
+            }
+            level = next;
+        }
+        return -1;
+    }
+
     public Map<UserType, Set<UserType>> asMap() {
         Map<UserType, Set<UserType>> result = new LinkedHashMap<>();
         for (var entry : parentNames.entrySet()) {

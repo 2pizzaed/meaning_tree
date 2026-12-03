@@ -4,9 +4,11 @@ import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemant
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
+import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.NumericType;
+import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 
@@ -65,14 +67,17 @@ public interface OverloadSemantics {
      * <p>
      * Умолчание описывает правило, общее для Java и C++: сохранение категории важнее ширины
      * (целое к целому лучше, чем целое к дробному), а внутри категории лучше меньшее
-     * расширение. Язык, где это не так, метод переопределяет.
+     * расширение. Для классов лучше ближний предок: {@code g(B)} для аргумента-потомка {@code B}
+     * лучше {@code g(A)} — так выбирают и Java (самый специфичный метод), и C++ (ближайший базовый
+     * класс). Язык, где это не так, метод переопределяет.
      *
      * @return отрицательное, если лучше {@code left}; положительное, если {@code right}; ноль,
      *         если язык эти преобразования не различает
      */
-    default int compareConversions(@NotNull Type argument, @NotNull Type left, @NotNull Type right) {
-        long leftCost = conversionCost(argument, left);
-        long rightCost = conversionCost(argument, right);
+    default int compareConversions(@NotNull Type argument, @NotNull Type left, @NotNull Type right,
+                                   @NotNull TypeHierarchy hierarchy) {
+        long leftCost = conversionCost(argument, left, hierarchy);
+        long rightCost = conversionCost(argument, right, hierarchy);
         return Long.compare(leftCost, rightCost);
     }
 
@@ -81,9 +86,19 @@ public interface OverloadSemantics {
      * ранжировать. Разные непревращаемые пары получают одну и ту же максимальную стоимость и
      * потому считаются неразличимыми, а не произвольно упорядоченными.
      */
-    private static long conversionCost(Type argument, Type target) {
+    private static long conversionCost(Type argument, Type target, TypeHierarchy hierarchy) {
         if (argument.equalsIgnoring(target, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
             return 0;
+        }
+        Type argumentClass = argument;
+        Type targetClass = target;
+        if (argument instanceof PointerType argumentPointer && target instanceof PointerType targetPointer) {
+            argumentClass = argumentPointer.getTargetType();
+            targetClass = targetPointer.getTargetType();
+        }
+        if (argumentClass instanceof UserType subclass && targetClass instanceof UserType ancestor) {
+            int distance = hierarchy.distance(subclass, ancestor);
+            return distance < 0 ? Long.MAX_VALUE : distance;
         }
         if (!(argument instanceof NumericType source) || !(target instanceof NumericType destination)) {
             return Long.MAX_VALUE;

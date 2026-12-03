@@ -191,7 +191,8 @@ public final class OverloadCallResolver {
         boolean strictlyBetterSomewhere = false;
         for (int index = 0; index < argumentTypes.size(); index++) {
             int verdict = semantics.compareConversions(
-                    argumentTypes.get(index), leftTargets.get(index), rightTargets.get(index));
+                    argumentTypes.get(index), leftTargets.get(index), rightTargets.get(index),
+                    scope.typeHierarchy());
             if (verdict > 0) {
                 return verdict;
             }

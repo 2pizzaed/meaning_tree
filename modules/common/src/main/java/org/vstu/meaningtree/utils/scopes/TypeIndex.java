@@ -12,7 +12,7 @@ import java.util.*;
 
 class TypeIndex implements Serializable {
     @NotNull
-    private final Map<Type, Declaration> typeDeclarations = new HashMap<>();
+    private final TypeDeclarationIndex typeDeclarations = new TypeDeclarationIndex();
 
     @NotNull
     private final Map<Identifier, Type> declaredTypes = new HashMap<>();
@@ -35,7 +35,7 @@ class TypeIndex implements Serializable {
     }
 
     public void registerTypeDeclaration(@NotNull Type type, @NotNull Declaration declaration) {
-        typeDeclarations.put(type, declaration);
+        typeDeclarations.register(type, declaration);
         registerHierarchy(type, declaration);
     }
 
@@ -62,9 +62,8 @@ class TypeIndex implements Serializable {
         return Optional.ofNullable(declaredTypes.get(name));
     }
 
-    /** Квалификаторы места использования ({@code const Foo}) объявление не меняют. */
     public Optional<Declaration> findTypeDeclaration(@NotNull Type type) {
-        return Optional.ofNullable(typeDeclarations.get(type.unqualified()));
+        return typeDeclarations.find(type);
     }
 
     public Map<Identifier, Type> allTypes() {
@@ -72,7 +71,7 @@ class TypeIndex implements Serializable {
     }
 
     public Map<Type, Declaration> allTypeDeclarations() {
-        return Map.copyOf(typeDeclarations);
+        return typeDeclarations.asMap();
     }
 
     public TypeHierarchy hierarchy() {

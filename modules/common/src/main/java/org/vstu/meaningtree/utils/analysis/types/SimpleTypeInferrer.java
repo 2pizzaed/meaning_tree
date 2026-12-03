@@ -1,5 +1,6 @@
 package org.vstu.meaningtree.utils.analysis.types;
 
+import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.*;
@@ -230,8 +231,8 @@ public class SimpleTypeInferrer {
         else if (first.equals(second)) {
             return (Type) first.freshClone();
         }
-        else if (first.sameTypeAs(second)) {
-            return (Type) first.unqualified().freshClone();
+        else if (first.equalsIgnoring(second, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
+            return (Type) first.without(TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS).freshClone();
         }
 
         return new UnknownType();

@@ -56,9 +56,12 @@ public class ScopeTable implements Serializable {
      * Отдельно от лексических областей видимости потому, что метод виден не по вложенности
      * блоков, а по владельцу: два класса в одной области могут объявлять одноимённые методы,
      * и это не перегрузка друг друга.
+     * <p>
+     * Ключ — квалифицированное имя владельца, а не {@link UserType}: члены ищут по типу места
+     * использования, а он может нести признаки, которых нет у типа объявления ({@code const Foo}).
      */
     @NotNull
-    private final Map<UserType, Map<SimpleIdentifier, List<FunctionDeclaration>>> members;
+    private final Map<Identifier, Map<SimpleIdentifier, List<FunctionDeclaration>>> members;
 
     /**
      * Обратный индекс «декларация — её группа».
@@ -657,26 +660,21 @@ public class ScopeTable implements Serializable {
      * принадлежащую владельцу.
      */
     public void registerMember(@NotNull UserType owner, @NotNull FunctionDeclaration member) {
-        members.computeIfAbsent(unqualifiedOwner(owner), key -> new LinkedHashMap<>())
+        members.computeIfAbsent(owner.getQualifiedName(), key -> new LinkedHashMap<>())
                 .computeIfAbsent(member.getName(), key -> new ArrayList<>())
                 .add(member);
     }
 
     /** Все одноимённые члены владельца в порядке регистрации. */
     public List<FunctionDeclaration> findMembers(@NotNull UserType owner, @NotNull SimpleIdentifier name) {
-        return List.copyOf(members.getOrDefault(unqualifiedOwner(owner), Map.of()).getOrDefault(name, List.of()));
+        return List.copyOf(members.getOrDefault(owner.getQualifiedName(), Map.of()).getOrDefault(name, List.of()));
     }
 
     /** Все члены владельца в порядке регистрации. */
     public List<FunctionDeclaration> findMembers(@NotNull UserType owner) {
-        return members.getOrDefault(unqualifiedOwner(owner), Map.of()).values().stream()
+        return members.getOrDefault(owner.getQualifiedName(), Map.of()).values().stream()
                 .flatMap(List::stream)
                 .toList();
-    }
-
-    /** Члены принадлежат типу, а не его квалифицированному употреблению ({@code const Foo}). */
-    private static UserType unqualifiedOwner(UserType owner) {
-        return (UserType) owner.unqualified();
     }
 
     /**

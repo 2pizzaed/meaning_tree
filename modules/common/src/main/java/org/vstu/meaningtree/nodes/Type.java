@@ -2,113 +2,117 @@ package org.vstu.meaningtree.nodes;
 
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.interfaces.ScalarType;
+import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.containers.ArrayType;
 
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 public abstract class Type extends Identifier {
-    private boolean isConst = false;
-    private boolean isForwardReference = false;
-    private boolean isBoxed = false;
+    private EnumSet<TypeModifier> modifiers = EnumSet.noneOf(TypeModifier.class);
 
-    public boolean isForwardReference() {
-        return isForwardReference;
+    public boolean has(TypeModifier modifier) {
+        return modifiers.contains(modifier);
     }
 
     /**
-     * Опережающая ссылка на тип: в Python аннотация записана строкой ({@code x: 'Foo'}), потому
-     * что тип в этом месте может быть ещё не объявлен. Другие языки флаг игнорируют.
+     * @throws IllegalArgumentException если признак {@link TypeModifier#BOXED} ставится не
+     *                                  скалярному примитиву: упаковать можно только число,
+     *                                  символ или логическое значение
      */
-    public void setForwardReference(boolean forwardReference) {
-        isForwardReference = forwardReference;
-    }
-
-    /**
-     * Значение примитива упаковано в объект: {@code Integer}, а не {@code int}. Различие есть
-     * только в языках, где примитив и объект — разные типы (Java): у упакованного значения есть
-     * {@code null} и сравнение по ссылке, и только оно годится в параметр обобщённого типа.
-     * Остальные языки флаг игнорируют и печатают сам примитив.
-     * <p>
-     * В отличие от {@link #isConst}, это не квалификатор: {@code int} и {@code Integer} — разные
-     * типы и для перегрузок, поэтому {@link #unqualified} флаг сохраняет.
-     */
-    public boolean isBoxed() {
-        return isBoxed;
-    }
-
-    /**
-     * @throws IllegalArgumentException если тип не скалярный примитив: упаковать можно только
-     *                                  число, символ или логическое значение
-     */
-    public void setBoxed(boolean boxed) {
-        if (boxed && !(this instanceof ScalarType)) {
+    public void set(TypeModifier modifier, boolean present) {
+        if (!present) {
+            modifiers.remove(modifier);
+            return;
+        }
+        if (modifier == TypeModifier.BOXED && !(this instanceof ScalarType)) {
             throw new IllegalArgumentException("Only scalar primitive types can be boxed: " + getClass().getSimpleName());
         }
-        isBoxed = boxed;
+        modifiers.add(modifier);
+    }
+
+    /** Признаки этого типа; изменять тип через возвращённое множество нельзя. */
+    public Set<TypeModifier> modifiers() {
+        return modifiers.isEmpty() ? Set.of() : Set.copyOf(modifiers);
     }
 
     public boolean isConst() {
-        return isConst;
+        return has(TypeModifier.CONST);
     }
 
-    // Чтобы не пришлось модифицировать конструкторы остальных типов
     public void setConst(boolean state) {
-        isConst = state;
+        set(TypeModifier.CONST, state);
+    }
+
+    public boolean isForwardReference() {
+        return has(TypeModifier.FORWARD_REFERENCE);
+    }
+
+    public void setForwardReference(boolean forwardReference) {
+        set(TypeModifier.FORWARD_REFERENCE, forwardReference);
+    }
+
+    public boolean isBoxed() {
+        return has(TypeModifier.BOXED);
+    }
+
+    public void setBoxed(boolean boxed) {
+        set(TypeModifier.BOXED, boxed);
     }
 
     /**
-     * Есть ли у типа квалификаторы верхнего уровня: признаки, которые {@link #equals} различает,
-     * а сам тип значения не меняют.
+     * Равны ли типы, если не учитывать перечисленные признаки верхнего уровня. Признаки
+     * вложенных типов сравниваются всегда: {@code const int *} и {@code int *} различаются при
+     * любом {@code ignored}.
      */
-    public boolean isQualified() {
-        return isConst || isForwardReference;
+    public boolean equalsIgnoring(Type other, TypeModifier... ignored) {
+        return equalsIgnoring(other, List.of(ignored));
+    }
+
+    public boolean equalsIgnoring(Type other, Collection<TypeModifier> ignored) {
+        return other != null && without(ignored).equals(other.without(ignored));
     }
 
     /**
-     * Тот же тип без квалификаторов верхнего уровня ({@link #isQualified}). Квалификаторы
-     * вложенных типов сохраняются: {@code const int *} и {@code int *} — разные типы.
+     * Тот же тип без перечисленных признаков верхнего уровня.
      *
      * @return этот же экземпляр, если снимать нечего, иначе копию
      */
-    public Type unqualified() {
-        if (!isQualified()) {
+    public Type without(TypeModifier... removed) {
+        return without(List.of(removed));
+    }
+
+    public Type without(Collection<TypeModifier> removed) {
+        if (removed.stream().noneMatch(modifiers::contains)) {
             return this;
         }
         Type copy = clone();
-        copy.isConst = false;
-        copy.isForwardReference = false;
+        copy.modifiers.removeAll(removed);
         return copy;
-    }
-
-    /**
-     * Один ли это тип, без учёта квалификаторов верхнего уровня. Подходит там, где важен сам тип,
-     * а не то, как он записан в объявлении: поиск объявления типа, иерархия, сигнатура
-     * перегрузки, преобразования значений. Для сравнения узлов дерева нужен {@link #equals}.
-     */
-    public boolean sameTypeAs(Type other) {
-        return other != null && unqualified().equals(other.unqualified());
     }
 
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         Type that = (Type) o;
-        return isConst == that.isConst
-                && isForwardReference == that.isForwardReference
-                && isBoxed == that.isBoxed;
+        return modifiers.equals(that.modifiers);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.getClass().getName().hashCode(), "meaning_tree_type_node",
-                isConst, isForwardReference, isBoxed);
+        return Objects.hash(this.getClass().getName().hashCode(), "meaning_tree_type_node", modifiers);
     }
 
     @Override
     public Type clone() {
-        return (Type) super.clone();
+        Type copy = (Type) super.clone();
+        copy.modifiers = modifiers.clone();
+        return copy;
     }
 
     @Override

@@ -1,7 +1,9 @@
 package org.vstu.meaningtree.utils.scopes;
 
+import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.builtin.CharacterType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.NumericType;
@@ -9,6 +11,7 @@ import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Правила языка о том, что считать перегрузкой.
@@ -19,6 +22,13 @@ import java.util.List;
  * повторные Python-определения были бы приняты за перегрузку, которой в исходном коде нет.
  */
 public interface OverloadSemantics {
+    /**
+     * Признаки параметра, которые не входят в сигнатуру: {@code void f(int)} и
+     * {@code void f(const int)} в C++ — одна функция, {@code final} у параметра в Java на
+     * переопределение не влияет.
+     */
+    Set<TypeModifier> SIGNATURE_NEUTRAL_MODIFIERS = Set.of(TypeModifier.CONST, TypeModifier.FORWARD_REFERENCE);
+
     /**
      * Могут ли одноимённые объявления сосуществовать как разные перегрузки.
      *
@@ -34,14 +44,13 @@ public interface OverloadSemantics {
      * перегружать по нему. Метод существует, чтобы язык, который это позволяет, мог включить
      * его, не трогая сам проход индексации.
      * <p>
-     * Квалификаторы верхнего уровня у параметров сняты: {@code f(int)} и {@code f(const int)} —
-     * одна сигнатура.
+     * Признаки из {@link #SIGNATURE_NEUTRAL_MODIFIERS} у параметров сняты.
      */
     @NotNull
     default List<Type> signatureOf(@NotNull FunctionDeclaration declaration) {
         return declaration.getArguments().stream()
                 .map(DeclarationArgument::getType)
-                .map(type -> type == null ? null : type.unqualified())
+                .map(type -> type == null ? null : type.without(SIGNATURE_NEUTRAL_MODIFIERS))
                 .toList();
     }
 
@@ -73,7 +82,7 @@ public interface OverloadSemantics {
      * потому считаются неразличимыми, а не произвольно упорядоченными.
      */
     private static long conversionCost(Type argument, Type target) {
-        if (argument.sameTypeAs(target)) {
+        if (argument.equalsIgnoring(target, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
             return 0;
         }
         if (!(argument instanceof NumericType source) || !(target instanceof NumericType destination)) {

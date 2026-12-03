@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.literals.IntegerLiteral;
+import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionCompatibility;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionKind;
@@ -39,7 +40,7 @@ public final class JavaTypeConversionSemantics implements TypeConversionSemantic
             ConversionKind kind,
             @Nullable ConversionSiteKind siteKind,
             @Nullable Expression value) {
-        if (source.sameTypeAs(target)) {
+        if (source.equalsIgnoring(target, VALUE_NEUTRAL_MODIFIERS)) {
             return ConversionCompatibility.COMPATIBLE;
         }
         if (source instanceof BooleanType || target instanceof BooleanType) {
@@ -78,21 +79,19 @@ public final class JavaTypeConversionSemantics implements TypeConversionSemantic
             @Nullable ConversionSiteKind siteKind,
             @Nullable Expression value) {
         if (source.isBoxed() && target.isBoxed()) {
-            return verdict(source.sameTypeAs(target));
+            return verdict(source.equalsIgnoring(target, VALUE_NEUTRAL_MODIFIERS));
         }
         if (source.isBoxed()) {
             Type unboxed = unboxed(source);
-            return verdict(unboxed.sameTypeAs(target) || isWideningNumericConversion(unboxed, target));
+            return verdict(unboxed.equalsIgnoring(target, VALUE_NEUTRAL_MODIFIERS) || isWideningNumericConversion(unboxed, target));
         }
         Type unboxedTarget = unboxed(target);
-        return verdict(source.sameTypeAs(unboxedTarget)
+        return verdict(source.equalsIgnoring(unboxedTarget, VALUE_NEUTRAL_MODIFIERS)
                 || isConstantNarrowing(source, unboxedTarget, siteKind, value));
     }
 
     private static Type unboxed(Type type) {
-        Type copy = type.clone();
-        copy.setBoxed(false);
-        return copy;
+        return type.without(TypeModifier.BOXED);
     }
 
     /**

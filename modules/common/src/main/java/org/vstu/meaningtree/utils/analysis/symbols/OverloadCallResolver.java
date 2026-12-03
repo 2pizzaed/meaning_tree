@@ -1,5 +1,6 @@
 package org.vstu.meaningtree.utils.analysis.symbols;
 
+import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.MeaningTree;
@@ -128,7 +129,9 @@ public final class OverloadCallResolver {
         List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
 
         List<FunctionDeclaration> exact = applicable.stream()
-                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, Type::sameTypeAs))
+                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration,
+                        (argument, parameter) -> argument.equalsIgnoring(
+                                parameter, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)))
                 .toList();
         if (exact.size() == 1) {
             return Optional.of(exact.getFirst());
@@ -319,12 +322,12 @@ public final class OverloadCallResolver {
         if (call instanceof ConstructorCall constructorCall) {
             return declaration instanceof ObjectConstructorDeclaration constructor
                     && constructor.getOwner() != null
-                    && constructor.getOwner().sameTypeAs(constructorCall.getOwner());
+                    && constructor.getOwner().hasSameName(constructorCall.getOwner());
         }
         if (call instanceof ObjectNewExpression newExpression) {
             return declaration instanceof ObjectConstructorDeclaration constructor
                     && constructor.getOwner() != null
-                    && constructor.getOwner().sameTypeAs(newExpression.getType());
+                    && constructor.getOwner().hasSameName(newExpression.getType());
         }
         if (call instanceof MethodCall methodCall) {
             if (!(declaration instanceof MethodDeclaration method)
@@ -333,7 +336,7 @@ public final class OverloadCallResolver {
             }
             Type receiverType = infer(methodCall.getObject());
             return receiverType instanceof UserType && method.getOwner() != null
-                    && method.getOwner().sameTypeAs(receiverType);
+                    && method.getOwner().hasSameName(receiverType);
         }
         if (call instanceof FunctionCall functionCall) {
             if (!functionCall.hasFunctionName()
@@ -348,7 +351,7 @@ public final class OverloadCallResolver {
             ClassDefinition enclosingClass = nearestParent(info, ClassDefinition.class);
             return enclosingClass != null
                     && method.getOwner() != null
-                    && method.getOwner().sameTypeAs(enclosingClass.getDeclaration().getTypeNode());
+                    && method.getOwner().hasSameName(enclosingClass.getDeclaration().getTypeNode());
         }
         return false;
     }

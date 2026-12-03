@@ -1,69 +1,89 @@
 package org.vstu.meaningtree.utils.scopes;
 
 import org.jetbrains.annotations.NotNull;
+import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.types.UserType;
 
 import java.io.Serializable;
 import java.util.*;
 
+/**
+ * Рёбра «тип -> прямые предки» пользовательских типов.
+ * <p>
+ * Типы сопоставляются по квалифицированному имени, а не по {@code equals}: о иерархии спрашивают
+ * по типу места использования, а он может нести признаки, которых нет у типа объявления
+ * ({@code const Foo}). Наружу отдаются типы в том виде, в каком их зарегистрировали.
+ */
 public class TypeHierarchy implements Serializable {
-    private final Map<UserType, Set<UserType>> parentsByType = new LinkedHashMap<>();
+    private final Map<Identifier, UserType> typesByName = new LinkedHashMap<>();
+    private final Map<Identifier, Set<Identifier>> parentNames = new LinkedHashMap<>();
 
     public void register(@NotNull UserType type, @NotNull Set<UserType> parents) {
-        parentsByType.put(type, new LinkedHashSet<>(parents));
+        Identifier name = type.getQualifiedName();
+        typesByName.put(name, type);
+        Set<Identifier> names = new LinkedHashSet<>();
         for (UserType parent : parents) {
-            parentsByType.putIfAbsent(parent, new LinkedHashSet<>());
+            names.add(parent.getQualifiedName());
+            typesByName.putIfAbsent(parent.getQualifiedName(), parent);
+            parentNames.putIfAbsent(parent.getQualifiedName(), new LinkedHashSet<>());
         }
+        parentNames.put(name, names);
     }
 
     public Set<UserType> userTypes() {
-        return Collections.unmodifiableSet(parentsByType.keySet());
+        return Collections.unmodifiableSet(new LinkedHashSet<>(typesByName.values()));
     }
 
     public Set<UserType> directParents(@NotNull UserType type) {
-        return Collections.unmodifiableSet(parentsByType.getOrDefault(unqualified(type), Set.of()));
+        return typesOf(parentNames.getOrDefault(type.getQualifiedName(), Set.of()));
     }
 
     public Set<UserType> ancestors(@NotNull UserType type) {
-        Set<UserType> result = new LinkedHashSet<>();
-        ArrayDeque<UserType> queue = new ArrayDeque<>(directParents(type));
-        while (!queue.isEmpty()) {
-            UserType current = queue.removeFirst();
-            if (result.add(current)) {
-                queue.addAll(directParents(current));
-            }
-        }
-        return Collections.unmodifiableSet(result);
+        return typesOf(ancestorNames(type.getQualifiedName()));
     }
 
     public Set<UserType> descendants(@NotNull UserType type) {
-        Set<UserType> result = new LinkedHashSet<>();
-        for (UserType candidate : parentsByType.keySet()) {
-            if (!candidate.sameTypeAs(type) && ancestors(candidate).contains(unqualified(type))) {
+        Identifier name = type.getQualifiedName();
+        Set<Identifier> result = new LinkedHashSet<>();
+        for (Identifier candidate : parentNames.keySet()) {
+            if (!candidate.equals(name) && ancestorNames(candidate).contains(name)) {
                 result.add(candidate);
             }
         }
-        return Collections.unmodifiableSet(result);
+        return typesOf(result);
     }
 
     public boolean isSubtypeOf(@NotNull UserType possibleSubtype, @NotNull UserType possibleParent) {
-        return possibleSubtype.sameTypeAs(possibleParent)
-                || ancestors(possibleSubtype).contains(unqualified(possibleParent));
-    }
-
-    /**
-     * Иерархия хранит типы так, как они объявлены, а спрашивают о ней по типу места
-     * использования, который может быть квалифицирован ({@code const Foo}).
-     */
-    private static UserType unqualified(UserType type) {
-        return (UserType) type.unqualified();
+        Identifier parent = possibleParent.getQualifiedName();
+        return possibleSubtype.getQualifiedName().equals(parent)
+                || ancestorNames(possibleSubtype.getQualifiedName()).contains(parent);
     }
 
     public Map<UserType, Set<UserType>> asMap() {
         Map<UserType, Set<UserType>> result = new LinkedHashMap<>();
-        for (var entry : parentsByType.entrySet()) {
-            result.put(entry.getKey(), Collections.unmodifiableSet(entry.getValue()));
+        for (var entry : parentNames.entrySet()) {
+            result.put(typesByName.get(entry.getKey()), typesOf(entry.getValue()));
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    private Set<Identifier> ancestorNames(Identifier name) {
+        Set<Identifier> result = new LinkedHashSet<>();
+        ArrayDeque<Identifier> queue = new ArrayDeque<>(parentNames.getOrDefault(name, Set.of()));
+        while (!queue.isEmpty()) {
+            Identifier current = queue.removeFirst();
+            if (result.add(current)) {
+                queue.addAll(parentNames.getOrDefault(current, Set.of()));
+            }
+        }
+        return result;
+    }
+
+    private Set<UserType> typesOf(Collection<Identifier> names) {
+        Set<UserType> result = new LinkedHashSet<>();
+        for (Identifier name : names) {
+            result.add(typesByName.get(name));
+        }
+        return Collections.unmodifiableSet(result);
     }
 }

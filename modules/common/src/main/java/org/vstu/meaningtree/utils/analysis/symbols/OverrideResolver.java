@@ -1,5 +1,6 @@
 package org.vstu.meaningtree.utils.analysis.symbols;
 
+import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.iterators.utils.NodeInfo;
@@ -182,7 +183,7 @@ public final class OverrideResolver {
             Type b = candidateArgs.get(i).getType();
             if (a instanceof UnknownType || b instanceof UnknownType) {
                 approximate = true;
-            } else if (a == null ? b != null : !a.sameTypeAs(b)) {
+            } else if (a == null ? b != null : !a.equalsIgnoring(b, OverloadSemantics.SIGNATURE_NEUTRAL_MODIFIERS)) {
                 return SignatureMatch.NONE;
             }
         }

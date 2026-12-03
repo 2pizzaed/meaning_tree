@@ -45,7 +45,7 @@ public class ScopeTableElement implements Serializable {
     private final Map<Identifier, Type> declaredTypes;
 
     @NotNull
-    private final Map<Type, Declaration> typeDeclarations;
+    private final TypeDeclarationIndex typeDeclarations;
 
     /**
      * Группы перегрузок, объявленные именно в этой области.
@@ -77,7 +77,7 @@ public class ScopeTableElement implements Serializable {
         this.variableDeclarations = new HashMap<>();
         this.localDeclarations = new DeclarationBucket();
         this.declaredTypes = new HashMap<>();
-        this.typeDeclarations = new HashMap<>();
+        this.typeDeclarations = new TypeDeclarationIndex();
         this.overloadGroups = new ArrayList<>();
         this.rebinds = new HashMap<>();
         setOwner(owner);
@@ -104,7 +104,7 @@ public class ScopeTableElement implements Serializable {
     }
 
     public Map<Type, Declaration> allTypeDeclarations() {
-        return Map.copyOf(typeDeclarations);
+        return typeDeclarations.asMap();
     }
 
     public void registerVariable(@NotNull VariableDeclaration variableDeclaration) {
@@ -133,7 +133,7 @@ public class ScopeTableElement implements Serializable {
         localDeclarations.register(name, decl);
         Type type = ScopeTable.declaredTypeOf(decl);
         if (type != null) {
-            typeDeclarations.put(type, decl);
+            typeDeclarations.register(type, decl);
             registerType(name, type);
         }
     }
@@ -163,7 +163,7 @@ public class ScopeTableElement implements Serializable {
     }
 
     public void registerTypeDeclaration(@NotNull Type type, @NotNull Declaration declaration) {
-        typeDeclarations.put(type, declaration);
+        typeDeclarations.register(type, declaration);
     }
 
     /**
@@ -426,9 +426,8 @@ public class ScopeTableElement implements Serializable {
         return Optional.empty();
     }
 
-    /** Квалификаторы места использования ({@code const Foo}) объявление не меняют. */
     public Optional<Declaration> findCurrentTypeDeclaration(@NotNull Type type) {
-        return Optional.ofNullable(typeDeclarations.get(type.unqualified()));
+        return typeDeclarations.find(type);
     }
 
     @Nullable

@@ -4,9 +4,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Уточнение общих правил преобразования правилами конкретного языка.
@@ -21,6 +23,12 @@ import java.util.Optional;
  */
 @FunctionalInterface
 public interface TypeConversionSemantics {
+    /**
+     * Признаки, которые не меняют набор значений типа и поэтому не влияют на преобразование:
+     * {@code const int} принимает и отдаёт те же значения, что {@code int}.
+     */
+    Set<TypeModifier> VALUE_NEUTRAL_MODIFIERS = Set.of(TypeModifier.CONST, TypeModifier.FORWARD_REFERENCE);
+
     /**
      * @param siteKind место преобразования либо {@code null}, если проверка выполняется вне
      *                 конкретного места (прямой вызов API проверки типов)

@@ -144,10 +144,8 @@ final class DeclarationBucket implements Serializable {
         if (leftTypes.size() != rightTypes.size()) {
             return false;
         }
-        // Квалификатор верхнего уровня у параметра в сигнатуру не входит: в C++ void f(int) и
-        // void f(const int) — одна функция
         for (int i = 0; i < leftTypes.size(); i++) {
-            if (!leftTypes.get(i).sameTypeAs(rightTypes.get(i))) {
+            if (!leftTypes.get(i).equalsIgnoring(rightTypes.get(i), OverloadSemantics.SIGNATURE_NEUTRAL_MODIFIERS)) {
                 return false;
             }
         }

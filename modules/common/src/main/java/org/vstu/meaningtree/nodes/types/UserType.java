@@ -30,6 +30,16 @@ public abstract class UserType extends Type {
         this.name = name;
     }
 
+    /**
+     * Тот же ли это пользовательский тип по квалифицированному имени, без учёта признаков
+     * ({@code const Foo}) и параметров обобщённого типа ({@code Box<int>} и {@code Box<T>}).
+     * Так сопоставляют владельца члена класса и объявление типа; для сравнения узлов нужен
+     * {@link #equals}.
+     */
+    public boolean hasSameName(Type other) {
+        return other instanceof UserType userType && getQualifiedName().equals(userType.getQualifiedName());
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) { return true; }

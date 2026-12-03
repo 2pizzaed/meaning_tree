@@ -106,7 +106,7 @@ public class TypeConversionAnalyzer {
     }
 
     private boolean commonlyAllowed(Type source, Type target, ConversionKind kind) {
-        if (source.sameTypeAs(target)) {
+        if (source.equalsIgnoring(target, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
             return true;
         }
         if (source instanceof BooleanType || target instanceof BooleanType) {

@@ -128,7 +128,7 @@ public final class OverloadCallResolver {
         List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
 
         List<FunctionDeclaration> exact = applicable.stream()
-                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, Type::equals))
+                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, Type::sameTypeAs))
                 .toList();
         if (exact.size() == 1) {
             return Optional.of(exact.getFirst());
@@ -319,12 +319,12 @@ public final class OverloadCallResolver {
         if (call instanceof ConstructorCall constructorCall) {
             return declaration instanceof ObjectConstructorDeclaration constructor
                     && constructor.getOwner() != null
-                    && constructor.getOwner().equals(constructorCall.getOwner());
+                    && constructor.getOwner().sameTypeAs(constructorCall.getOwner());
         }
         if (call instanceof ObjectNewExpression newExpression) {
             return declaration instanceof ObjectConstructorDeclaration constructor
                     && constructor.getOwner() != null
-                    && constructor.getOwner().equals(newExpression.getType());
+                    && constructor.getOwner().sameTypeAs(newExpression.getType());
         }
         if (call instanceof MethodCall methodCall) {
             if (!(declaration instanceof MethodDeclaration method)
@@ -333,7 +333,7 @@ public final class OverloadCallResolver {
             }
             Type receiverType = infer(methodCall.getObject());
             return receiverType instanceof UserType && method.getOwner() != null
-                    && method.getOwner().equals(receiverType);
+                    && method.getOwner().sameTypeAs(receiverType);
         }
         if (call instanceof FunctionCall functionCall) {
             if (!functionCall.hasFunctionName()
@@ -348,7 +348,7 @@ public final class OverloadCallResolver {
             ClassDefinition enclosingClass = nearestParent(info, ClassDefinition.class);
             return enclosingClass != null
                     && method.getOwner() != null
-                    && method.getOwner().equals(enclosingClass.getDeclaration().getTypeNode());
+                    && method.getOwner().sameTypeAs(enclosingClass.getDeclaration().getTypeNode());
         }
         return false;
     }

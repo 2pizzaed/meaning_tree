@@ -21,7 +21,7 @@ public class TypeHierarchy implements Serializable {
     }
 
     public Set<UserType> directParents(@NotNull UserType type) {
-        return Collections.unmodifiableSet(parentsByType.getOrDefault(type, Set.of()));
+        return Collections.unmodifiableSet(parentsByType.getOrDefault(unqualified(type), Set.of()));
     }
 
     public Set<UserType> ancestors(@NotNull UserType type) {
@@ -39,7 +39,7 @@ public class TypeHierarchy implements Serializable {
     public Set<UserType> descendants(@NotNull UserType type) {
         Set<UserType> result = new LinkedHashSet<>();
         for (UserType candidate : parentsByType.keySet()) {
-            if (!candidate.equals(type) && ancestors(candidate).contains(type)) {
+            if (!candidate.sameTypeAs(type) && ancestors(candidate).contains(unqualified(type))) {
                 result.add(candidate);
             }
         }
@@ -47,7 +47,16 @@ public class TypeHierarchy implements Serializable {
     }
 
     public boolean isSubtypeOf(@NotNull UserType possibleSubtype, @NotNull UserType possibleParent) {
-        return possibleSubtype.equals(possibleParent) || ancestors(possibleSubtype).contains(possibleParent);
+        return possibleSubtype.sameTypeAs(possibleParent)
+                || ancestors(possibleSubtype).contains(unqualified(possibleParent));
+    }
+
+    /**
+     * Иерархия хранит типы так, как они объявлены, а спрашивают о ней по типу места
+     * использования, который может быть квалифицирован ({@code const Foo}).
+     */
+    private static UserType unqualified(UserType type) {
+        return (UserType) type.unqualified();
     }
 
     public Map<UserType, Set<UserType>> asMap() {

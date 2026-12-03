@@ -34,6 +34,7 @@ public abstract class UserType extends Type {
     public boolean equals(Object o) {
         if (this == o) { return true; }
         if (o == null || getClass() != o.getClass()) { return false; }
+        if (!super.equals(o)) { return false; }
         UserType other = (UserType) o;
         return getQualifiedName().equals(other.getQualifiedName());
     }

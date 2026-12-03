@@ -27,7 +27,7 @@ public final class JavaTypeConversionSemantics implements TypeConversionSemantic
         if (!isPrimitive(source) || !isPrimitive(target)) {
             return Optional.empty();
         }
-        if (source.equals(target)) {
+        if (source.sameTypeAs(target)) {
             return Optional.of(ConversionCompatibility.COMPATIBLE);
         }
         if (source instanceof BooleanType || target instanceof BooleanType) {

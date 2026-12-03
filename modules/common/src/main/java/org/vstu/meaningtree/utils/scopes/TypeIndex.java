@@ -62,8 +62,9 @@ class TypeIndex implements Serializable {
         return Optional.ofNullable(declaredTypes.get(name));
     }
 
+    /** Квалификаторы места использования ({@code const Foo}) объявление не меняют. */
     public Optional<Declaration> findTypeDeclaration(@NotNull Type type) {
-        return Optional.ofNullable(typeDeclarations.get(type));
+        return Optional.ofNullable(typeDeclarations.get(type.unqualified()));
     }
 
     public Map<Identifier, Type> allTypes() {

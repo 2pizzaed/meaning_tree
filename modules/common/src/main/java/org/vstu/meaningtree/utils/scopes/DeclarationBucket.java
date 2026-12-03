@@ -139,7 +139,19 @@ final class DeclarationBucket implements Serializable {
      */
     private static boolean sameSignature(@NotNull FunctionDeclaration left,
                                          @NotNull FunctionDeclaration right) {
-        return argumentTypes(left).equals(argumentTypes(right));
+        List<Type> leftTypes = argumentTypes(left);
+        List<Type> rightTypes = argumentTypes(right);
+        if (leftTypes.size() != rightTypes.size()) {
+            return false;
+        }
+        // Квалификатор верхнего уровня у параметра в сигнатуру не входит: в C++ void f(int) и
+        // void f(const int) — одна функция
+        for (int i = 0; i < leftTypes.size(); i++) {
+            if (!leftTypes.get(i).sameTypeAs(rightTypes.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<Type> argumentTypes(@NotNull FunctionDeclaration declaration) {

@@ -182,7 +182,7 @@ public final class OverrideResolver {
             Type b = candidateArgs.get(i).getType();
             if (a instanceof UnknownType || b instanceof UnknownType) {
                 approximate = true;
-            } else if (!Objects.equals(a, b)) {
+            } else if (a == null ? b != null : !a.sameTypeAs(b)) {
                 return SignatureMatch.NONE;
             }
         }

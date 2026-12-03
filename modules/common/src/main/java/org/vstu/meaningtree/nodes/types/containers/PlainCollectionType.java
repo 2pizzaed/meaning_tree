@@ -27,6 +27,7 @@ public class PlainCollectionType extends Type implements Generic, SequenceType {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
+        if (!super.equals(o)) return false;
         PlainCollectionType that = (PlainCollectionType) o;
         return Objects.equals(itemType, that.itemType);
     }

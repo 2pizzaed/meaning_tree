@@ -33,10 +33,16 @@ public interface OverloadSemantics {
      * Возвращаемый тип по умолчанию не входит: ни Java, ни C++, ни Python не позволяют
      * перегружать по нему. Метод существует, чтобы язык, который это позволяет, мог включить
      * его, не трогая сам проход индексации.
+     * <p>
+     * Квалификаторы верхнего уровня у параметров сняты: {@code f(int)} и {@code f(const int)} —
+     * одна сигнатура.
      */
     @NotNull
     default List<Type> signatureOf(@NotNull FunctionDeclaration declaration) {
-        return declaration.getArguments().stream().map(DeclarationArgument::getType).toList();
+        return declaration.getArguments().stream()
+                .map(DeclarationArgument::getType)
+                .map(type -> type == null ? null : type.unqualified())
+                .toList();
     }
 
     /**
@@ -67,7 +73,7 @@ public interface OverloadSemantics {
      * потому считаются неразличимыми, а не произвольно упорядоченными.
      */
     private static long conversionCost(Type argument, Type target) {
-        if (argument.equals(target)) {
+        if (argument.sameTypeAs(target)) {
             return 0;
         }
         if (!(argument instanceof NumericType source) || !(target instanceof NumericType destination)) {

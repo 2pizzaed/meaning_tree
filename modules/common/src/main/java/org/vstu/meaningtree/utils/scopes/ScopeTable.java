@@ -657,21 +657,26 @@ public class ScopeTable implements Serializable {
      * принадлежащую владельцу.
      */
     public void registerMember(@NotNull UserType owner, @NotNull FunctionDeclaration member) {
-        members.computeIfAbsent(owner, key -> new LinkedHashMap<>())
+        members.computeIfAbsent(unqualifiedOwner(owner), key -> new LinkedHashMap<>())
                 .computeIfAbsent(member.getName(), key -> new ArrayList<>())
                 .add(member);
     }
 
     /** Все одноимённые члены владельца в порядке регистрации. */
     public List<FunctionDeclaration> findMembers(@NotNull UserType owner, @NotNull SimpleIdentifier name) {
-        return List.copyOf(members.getOrDefault(owner, Map.of()).getOrDefault(name, List.of()));
+        return List.copyOf(members.getOrDefault(unqualifiedOwner(owner), Map.of()).getOrDefault(name, List.of()));
     }
 
     /** Все члены владельца в порядке регистрации. */
     public List<FunctionDeclaration> findMembers(@NotNull UserType owner) {
-        return members.getOrDefault(owner, Map.of()).values().stream()
+        return members.getOrDefault(unqualifiedOwner(owner), Map.of()).values().stream()
                 .flatMap(List::stream)
                 .toList();
+    }
+
+    /** Члены принадлежат типу, а не его квалифицированному употреблению ({@code const Foo}). */
+    private static UserType unqualifiedOwner(UserType owner) {
+        return (UserType) owner.unqualified();
     }
 
     /**

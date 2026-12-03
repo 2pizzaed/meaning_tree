@@ -204,6 +204,35 @@ class OverloadCallResolverTests {
                 "вызов внутри класса разрешается только в методы своего владельца");
     }
 
+    /**
+     * {@code const} различает типы как узлы дерева, но не меняет ни владельца метода, ни
+     * сигнатуру: константный объект и константный аргумент обязаны разрешаться так же, как
+     * обычные.
+     */
+    @Test
+    void constQualifierDoesNotPreventResolution() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                class Point {
+                public:
+                    int get() const { return 1; }
+                };
+                int f(long a) { return 1; }
+                int f(int a) { return 2; }
+                int main() {
+                    const Point p;
+                    p.get();
+                    const int value = 1;
+                    f(value);
+                    return 0;
+                }
+                """);
+
+        resolved(callsNamed(tree, "get").getFirst());
+        FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
+        assertEquals(32, ((IntType) declaration.getArguments().getFirst().getType()).getBitsize(),
+                "const int совпадает с int точно, а не через расширение");
+    }
+
     @Test
     void clearedOnClone() {
         MeaningTree tree = parse(new JavaTranslator(), """

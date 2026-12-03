@@ -426,8 +426,9 @@ public class ScopeTableElement implements Serializable {
         return Optional.empty();
     }
 
+    /** Квалификаторы места использования ({@code const Foo}) объявление не меняют. */
     public Optional<Declaration> findCurrentTypeDeclaration(@NotNull Type type) {
-        return Optional.ofNullable(typeDeclarations.get(type));
+        return Optional.ofNullable(typeDeclarations.get(type.unqualified()));
     }
 
     @Nullable

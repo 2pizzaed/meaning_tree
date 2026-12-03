@@ -230,6 +230,9 @@ public class SimpleTypeInferrer {
         else if (first.equals(second)) {
             return (Type) first.freshClone();
         }
+        else if (first.sameTypeAs(second)) {
+            return (Type) first.unqualified().freshClone();
+        }
 
         return new UnknownType();
     }

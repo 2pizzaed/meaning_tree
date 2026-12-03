@@ -26,6 +26,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
@@ -153,6 +154,7 @@ public class JsonNodeTypeClassMapper {
         register("constructor_call", ConstructorCall.class);
         register("destructor_call", DestructorCall.class);
         register("method_call", MethodCall.class);
+        register("pointer_method_call", PointerMethodCall.class);
 
         // Other expressions
         register("array_initializer", ArrayInitializer.class);

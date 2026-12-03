@@ -778,6 +778,11 @@ public class JSONSerializerTests {
                 int* p = new int(5);
                 delete p;
                 """);
+        cpp(snippets, "pointer_method_call", """
+                A* p = new A();
+                p->f(1);
+                (*p).f(2);
+                """);
         cpp(snippets, "stack_allocation", """
                 Box a(1);
                 Box b(1, 2 + 3);

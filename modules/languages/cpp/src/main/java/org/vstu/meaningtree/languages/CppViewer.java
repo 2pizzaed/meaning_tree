@@ -52,6 +52,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
@@ -2217,7 +2218,8 @@ public class CppViewer extends LanguageViewer {
 
     @NotNull
     private String toStringMethodCall(@NotNull MethodCall methodCall) {
-        String token = methodCall.getObject() instanceof SelfReference ? "->" : ".";
+        String token = methodCall instanceof PointerMethodCall || methodCall.getObject() instanceof SelfReference
+                ? "->" : ".";
         return "%s%s%s(%s)".formatted(
                 toString(methodCall.getObject()),
                 token,

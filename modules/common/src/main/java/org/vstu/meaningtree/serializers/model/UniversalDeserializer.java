@@ -23,6 +23,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.interfaces.HasComputedType;
 import org.vstu.meaningtree.nodes.io.FormatInput;
 import org.vstu.meaningtree.nodes.io.FormatPrint;
@@ -59,6 +60,10 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "TernaryOperator" -> deserializeTernary(serialized);
             case "SimpleIdentifier", "QualifiedIdentifier", "ScopedIdentifier" -> deserializeIdentifier(serialized);
             case "MethodCall" -> deserializeMethodCall(serialized);
+            case "PointerMethodCall" -> new PointerMethodCall(
+                    (Expression) deserialize(serialized.fields.get("object")),
+                    (SimpleIdentifier) deserialize(serialized.fields.get("name")),
+                    (List<Expression>) deserializeList((SerializedListNode) serialized.fields.get("args")));
             case "CastTypeExpression" -> deserializeTypeCast(serialized);
             case "FunctionCall" -> deserializeFunctionCall(serialized);
             case "Integer", "Float", "String", "Boolean",

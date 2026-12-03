@@ -430,6 +430,13 @@ group: Pointers
         c++:
             a->b;
 
+    case: PointerMethodCall
+        c++:
+            a->b(1) + (*a).b(2) + x.b(3);
+
+        c++:
+            a->b(1) + (*a).b(2) + x.b(3);
+
 group: FunctionsWithPointersAndReferences
     case: PointerArgumentsAndReturnType
         c++:

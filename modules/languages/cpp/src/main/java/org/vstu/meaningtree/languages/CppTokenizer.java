@@ -29,6 +29,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.NewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
@@ -619,7 +620,8 @@ public class CppTokenizer extends LanguageTokenizer {
         tok.additionalOpType = call instanceof MethodCall ? OperatorType.METHOD_CALL : OperatorType.OTHER;
         if (call instanceof MethodCall method) {
             complexName = tokenizeExtended(method.getObject(), result);
-            tok = tok.clone("." + ((SimpleIdentifier)method.getFunctionName()).getName() + "(");
+            String access = method instanceof PointerMethodCall ? "->" : ".";
+            tok = tok.clone(access + ((SimpleIdentifier)method.getFunctionName()).getName() + "(");
         } else {
             Expression finalExpr = detectIOCommand(call);
             if (finalExpr.uniquenessEquals(call) && !(call.getFunction() instanceof SimpleIdentifier)) {

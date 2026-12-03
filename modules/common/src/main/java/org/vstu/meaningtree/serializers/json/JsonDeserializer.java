@@ -42,6 +42,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
@@ -882,6 +883,11 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                     deserializeExpressionList(json.getAsJsonArray("arguments"))
             );
             case "method_call" -> new MethodCall(
+                    deserializeExpression(json.getAsJsonObject("receiver")),
+                    (SimpleIdentifier) deserialize(json.getAsJsonObject("method_name")),
+                    deserializeExpressionList(json.getAsJsonArray("arguments"))
+            );
+            case "pointer_method_call" -> new PointerMethodCall(
                     deserializeExpression(json.getAsJsonObject("receiver")),
                     (SimpleIdentifier) deserialize(json.getAsJsonObject("method_name")),
                     deserializeExpressionList(json.getAsJsonArray("arguments"))

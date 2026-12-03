@@ -3554,6 +3554,17 @@ group: Enums
             Color c = Color.RED;
 
 group: Other
+    case: PointerMethodCallBecomesMethodCall
+        main c++:
+            a->b(1);
+
+        java:
+            a.b(1);
+
+        python:
+            a.b(1)
+
+
     case[translationUnitMode="procedural"]: Import
         main python:
             import a.b.c

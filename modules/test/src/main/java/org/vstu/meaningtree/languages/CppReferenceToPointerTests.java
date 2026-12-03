@@ -96,6 +96,20 @@ class CppReferenceToPointerTests {
     }
 
     @Test
+    void methodCallThroughReferenceUsesArrow() {
+        String generated = translate("""
+                class P {
+                public:
+                    int get() { return 1; }
+                };
+                int use(P& p) { return p.get(); }
+                """, cpp(true));
+
+        assertTrue(generated.contains("return p->get();"), generated);
+        assertFalse(generated.contains("(*p)"), generated);
+    }
+
+    @Test
     void referenceReturnTypeBecomesPointer() {
         String generated = translate("int& pick(int& x, int& y) { return x; }", cpp(true));
 

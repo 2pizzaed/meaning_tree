@@ -34,6 +34,7 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.newexpr.PlacementNewExpression;
 import org.vstu.meaningtree.nodes.expressions.other.*;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerToMemberAccess;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
@@ -1884,6 +1885,9 @@ public class CppParser extends LanguageParser {
                     .subList(0, scoped.getScopeResolution().size() - 1);
             return new MethodCall(object.size() == 1 ? object.getFirst() : new ScopedIdentifier(object)
                     , scoped.getScopeResolution().getLast(), arguments);
+        }
+        if (functionName instanceof PointerMemberAccess pointerAccess) {
+            return new PointerMethodCall(pointerAccess.getExpression(), pointerAccess.getMember(), arguments);
         }
         if (functionName instanceof MemberAccess memAccess) {
             return new MethodCall(memAccess.getExpression(), memAccess.getMember(), arguments);

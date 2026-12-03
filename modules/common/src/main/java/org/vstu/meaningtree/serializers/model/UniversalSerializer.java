@@ -349,7 +349,8 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
     }
 
     public SerializedNode serialize(MethodCall call) {
-        return new SerializedNode("MethodCall", new HashMap<>() {{
+        // Имя класса, а не постоянное MethodCall: так различаются p.f() и p->f(), как у MemberAccess
+        return new SerializedNode(call.getClass().getSimpleName(), new HashMap<>() {{
             put("object", serialize(call.getObject()));
             put("name", serialize(call.getFunction()));
             put("args", serialize(call.getArguments()));

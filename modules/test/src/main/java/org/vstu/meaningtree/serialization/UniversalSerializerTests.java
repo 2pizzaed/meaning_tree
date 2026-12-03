@@ -172,6 +172,8 @@ public class UniversalSerializerTests {
                 "*p",
                 "&x",
                 "p->x",
+                "p->f(1)",
+                "(*p).f(2)",
                 "new Foo(1)",
                 "(unsigned int) x",
                 "(const char *) p",

@@ -12,9 +12,11 @@ import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.FunctionDefinition;
 import org.vstu.meaningtree.nodes.expressions.UnaryExpression;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
+import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.other.MemberAccess;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerMemberAccess;
+import org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.statements.ReturnStatement;
@@ -42,7 +44,8 @@ import java.util.Set;
  *   <li>тип {@link ReferenceType} заменяется на {@link PointerType} везде, где встретился;</li>
  *   <li>каждое чтение и запись ссылочной переменной оборачивается в {@link PointerUnpackOp};</li>
  *   <li>обращение к члену через ссылку становится {@link PointerMemberAccess} ({@code p->f}),
- *       а не разыменованием со следующей точкой: так печатается идиоматичнее, а смысл тот же;</li>
+ *       а вызов метода — {@link PointerMethodCall} ({@code p->f()}), а не разыменованием со
+ *       следующей точкой: так печатается идиоматичнее, а смысл тот же;</li>
  *   <li>инициализатор ссылочной переменной и {@code return} функции со ссылочным типом
  *       возврата оборачиваются в {@link PointerPackOp};</li>
  *   <li>аргумент вызова в позиции ссылочного параметра оборачивается в {@link PointerPackOp}.</li>
@@ -186,9 +189,26 @@ public final class ReferenceToPointerLowerer {
                 }
         );
         body.replaceAll(
+                info -> isMethodCallThroughReference(info.node(), references),
+                node -> {
+                    MethodCall call = (MethodCall) node;
+                    PointerMethodCall replacement = new PointerMethodCall(
+                            call.getObject(), (SimpleIdentifier) call.getFunctionName(), call.getArguments());
+                    replacement.setResolvedDeclaration(call.getResolvedDeclaration());
+                    return replacement.remap(call);
+                }
+        );
+        body.replaceAll(
                 info -> isReferenceUsage(info, references),
                 node -> new PointerUnpackOp((Expression) node).remap(node)
         );
+    }
+
+    private static boolean isMethodCallThroughReference(Node node, Set<String> references) {
+        return node instanceof MethodCall call
+                && !(node instanceof PointerMethodCall)
+                && call.getObject() instanceof SimpleIdentifier identifier
+                && references.contains(identifier.toString());
     }
 
     private static boolean isMemberAccessThroughReference(Node node, Set<String> references) {
@@ -216,6 +236,9 @@ public final class ReferenceToPointerLowerer {
         String field = info.field() == null ? null : info.field().getName();
         // Стрелка уже разыменовывает: обёртка поверх неё дала бы (*p)->f вместо p->f
         if (parent instanceof PointerMemberAccess && "expression".equals(field)) {
+            return false;
+        }
+        if (parent instanceof PointerMethodCall && "object".equals(field)) {
             return false;
         }
         return !"member".equals(field) && !"function".equals(field);

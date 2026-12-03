@@ -497,7 +497,7 @@ export interface NodeCommon {
     /** Только для `Statement` с меткой перехода (цель для `goto`/`break`/`continue`). */
     jump_label?: JumpLabelNode;
     /**
-     * Только для мест вызова (`function_call`, `method_call`, `constructor_call`,
+     * Только для мест вызова (`function_call`, `method_call`, `pointer_method_call`, `constructor_call`,
      * `object_new_expression`): `id` декларации, которую вызов вызывает.
      *
      * Отсутствует, если вызов разрешить не удалось: вызываемая сущность вне разбираемого
@@ -738,7 +738,8 @@ export interface FunctionCallNode extends NodeBase<"function_call"> {
     arguments: AnyNode[];
 }
 
-export interface MethodCallNode extends NodeBase<"method_call"> {
+export interface MethodCallNode extends NodeBase<"method_call" | "pointer_method_call"> {
+    /** У `pointer_method_call` — указатель на объект: `p->f()` в C++. */
     receiver: AnyNode;
     method_name: AnyNode;
     arguments: AnyNode[];
@@ -1642,6 +1643,7 @@ export type NodeTypeName =
     | "constructor_call"
     | "destructor_call"
     | "method_call"
+    | "pointer_method_call"
     | "array_initializer"
     | "cast_type_expression"
     | "comma_expression"

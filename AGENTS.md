@@ -41,9 +41,15 @@ A new or changed node type is not complete until serializers/deserializers, `@Tr
 
 Before/after baseline workflow and the full `.test` DSL reference (groups, cases, `main`/`alt`/`isolated` blocks, formatting rules) live in [docs/references/conversion-tests.md](docs/references/conversion-tests.md).
 
-## Session Handoff Notes
+## Project state
 
-Work that outlives a session lives in `docs/session-handoff/`: `plans/` (agreed scope of a feature — check for an existing plan before designing one, and update it when implementation proves a premise wrong), `bugs/` (defects found but not fixed: symptom, verified cause with file and line, repro), `ideas/` (proposals that are not yet agreed work). Search it before a task, add to it before finishing one. `docs/references/` holds only the files this AGENTS.md links to; do not add feature documentation there unless a new AGENTS.md rule needs it.
+This project uses the `manage-app-project` skill to organize agent work and restore context between sessions.
+
+- State root: `.project_state/`, hidden: excluded through `.git/info/exclude`, so it exists only in this clone and is never committed. Public documents never link into it.
+- Layout: standard (`STATE.md`, `TODO.md`, `BACKLOG.md`, `NOTICES.md`, `PROJECT_LOG.md`, `notes/`, `memory/`; no `milestones/` yet). History: project log inline in `PROJECT_LOG.md`.
+- Language: Russian. Frontmatter and `memory/` stay in English.
+- Start from `.project_state/STATE.md`. Search `.project_state/notes/` before a task (plans, findings, ideas, handoffs; there is no separate `bugs/` or `plans/` folder) and add to it before finishing one. Unfixed defects are notes with `type: finding`.
+- `docs/references/` holds only the files this AGENTS.md links to; do not add feature documentation there unless a new AGENTS.md rule needs it.
 
 ## Tree-Sitter Guidance
 

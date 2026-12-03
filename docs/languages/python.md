@@ -180,8 +180,7 @@ String code = pythonViewer.toString(meaningTree);
   протокол `send`/`throw`, которого в модели нет) и генератор-метод. Класс-итератор, разобранный
   из другого языка, выводится как обычный класс плюс сгенерированные `__iter__` и `__next__`;
   обратный разбор python-класса с `__next__` в `IteratorDefinition` не делается — у него нет
-  отдельного «есть ли следующий». Подробности — в
-  [docs/session-handoff/plans/generators-and-iterators.md](../session-handoff/plans/generators-and-iterators.md).
+  отдельного «есть ли следующий».
 
 - Выражение-генератор `(x for x in y)` по-прежнему разбирается как comprehension и теряет
   ленивость: выводится списочным включением, а не генераторным выражением.

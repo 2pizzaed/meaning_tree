@@ -225,6 +225,4 @@ public JavaViewer(LanguageTokenizer tokenizer)
   отвергается `UnloweredGeneratorFeature` с указанием причины — неверный перевод хуже отказа.
   Класс, реализующий `Iterator` и содержащий `hasNext()` и `next()`, разбирается обратно в
   `IteratorDefinition`. Пролог генератора при этом выполняется конструктором, а не при первом
-  обходе: генератор в исходном языке ленив целиком, итератор — нет. Подробности и полный список
-  отвергаемых форм — в
-  [docs/session-handoff/plans/generators-and-iterators.md](../session-handoff/plans/generators-and-iterators.md).
+  обходе: генератор в исходном языке ленив целиком, итератор — нет.

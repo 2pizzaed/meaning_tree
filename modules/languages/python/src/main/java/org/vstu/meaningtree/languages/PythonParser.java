@@ -1411,7 +1411,9 @@ public class PythonParser extends LanguageParser {
     }
 
     private Node fromAssignmentStatementTSNode(TSNode node) {
+        // У голой аннотации (x: int) правой части нет: поле right — пустой узел
         if (node.getType().equals("assignment")
+                && !node.getChildByFieldName("right").isNull()
                 && node.getChildByFieldName("right").getType().equals("assignment")) {
             return fromChainedAssignmentStatementTSNode(node);
         }
@@ -1564,7 +1566,8 @@ public class PythonParser extends LanguageParser {
             Type declaredType = node.getChildByFieldName("type") == null || node.getChildByFieldName("type").isNull() ? new UnknownType() :
                     (Type) parseTSNode(node.getChildByFieldName("type"));
             scopeTable.changeVariableType(variableName, declaredType);
-            return new VariableDeclaration(declaredType, variableName, new NullLiteral());
+            // Значения в исходнике нет: подставленный None был бы неотличим от явного x: int = None
+            return new VariableDeclaration(declaredType, variableName);
         }
 
         return new AssignmentStatement(leftExpr, rightExpr, augOp);

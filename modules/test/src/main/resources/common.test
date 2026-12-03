@@ -828,6 +828,35 @@ group: SimpleStatements
         c++:
             int a = 456;
 
+    case: VariableDeclarationWithoutValue
+        main python:
+            a: int
+            b: Box
+            a = 3
+
+        java:
+            int a;
+            Box b;
+            a = 3;
+
+        c++:
+            int a;
+            Box b;
+            a = 3;
+
+    case: VariableDeclarationWithForwardReference
+        main python:
+            a: 'Box' = make()
+
+        python:
+            a: 'Box' = make()
+
+        java:
+            Box a = make();
+
+        c++:
+            Box a = make();
+
     case: StackAllocatedObjectDeclaration
         main c++:
             Box a(1);
@@ -2657,11 +2686,11 @@ group: Functions
 
     case: FunctionWithNullableAnnotation
         main python:
-            def pick(value: Optional[int], name: Node | None) -> int | None:
+            def pick(value: Optional[int], name: 'Node | None') -> int | None:
                 return value
 
         python:
-            def pick(value: int | None, name: Node | None) -> int | None:
+            def pick(value: int | None, name: 'Node | None') -> int | None:
                 return value
 
         java:

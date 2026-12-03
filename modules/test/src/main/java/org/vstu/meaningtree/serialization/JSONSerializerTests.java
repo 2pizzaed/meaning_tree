@@ -571,9 +571,10 @@ public class JSONSerializerTests {
                 tpl = (1, 2)
                 """);
         python(snippets, "nullableAnnotations", """
-                def pick(value: Optional[int], name: Node | None) -> int | None:
+                def pick(value: Optional[int], name: 'Node | None') -> int | None:
                     return value
                 """);
+        python(snippets, "declarationWithoutValue", "a: int");
         python(snippets, "comprehensionWithoutCondition", "squares = [x * x for x in range(10)]");
         python(snippets, "comprehensionWithCondition", "squares = [x * x for x in range(10) if x > 2]");
         python(snippets, "dictComprehension", "d = {x: x for x in range(3)}");

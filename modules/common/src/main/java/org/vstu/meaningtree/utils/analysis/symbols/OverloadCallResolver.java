@@ -22,6 +22,8 @@ import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.statements.CompoundStatement;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
+import org.vstu.meaningtree.nodes.types.builtin.PointerType;
+import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.utils.analysis.types.SimpleTypeInferrer;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionKind;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
@@ -263,7 +265,7 @@ public final class OverloadCallResolver {
             return constructorsOf(newExpression.getType());
         }
         if (call instanceof MethodCall methodCall) {
-            return infer(methodCall.getObject()) instanceof UserType receiver
+            return receiverType(methodCall) instanceof UserType receiver
                     ? membersOf(receiver, methodCall.getFunctionName())
                     : List.of();
         }
@@ -334,7 +336,7 @@ public final class OverloadCallResolver {
                     || !method.getName().equals(methodCall.getFunctionName())) {
                 return false;
             }
-            Type receiverType = infer(methodCall.getObject());
+            Type receiverType = receiverType(methodCall);
             return receiverType instanceof UserType && method.getOwner() != null
                     && method.getOwner().hasSameName(receiverType);
         }
@@ -354,6 +356,22 @@ public final class OverloadCallResolver {
                     && method.getOwner().hasSameName(enclosingClass.getDeclaration().getTypeNode());
         }
         return false;
+    }
+
+    /**
+     * Класс, в котором ищется метод. Через ссылку и указатель метод вызывается у самого объекта;
+     * указатель снимается без проверки оператора: C++-парсер записывает {@code p->f()} тем же
+     * {@link MethodCall}, что и {@code p.f()}, а у указателя других методов нет.
+     */
+    private Type receiverType(MethodCall methodCall) {
+        Type type = infer(methodCall.getObject());
+        if (type instanceof ReferenceType reference) {
+            type = reference.getTargetType();
+        }
+        if (type instanceof PointerType pointer) {
+            type = pointer.getTargetType();
+        }
+        return type;
     }
 
     private Type infer(Expression expression) {

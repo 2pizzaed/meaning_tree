@@ -234,6 +234,30 @@ class OverloadCallResolverTests {
                 "const int совпадает с int точно, а не через расширение");
     }
 
+    @Test
+    void resolvesMethodCalledThroughPointerAndReference() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                class Shape {
+                public:
+                    virtual int area(int scale) { return scale; }
+                };
+                int main() {
+                    Shape shape;
+                    Shape* pointer = &shape;
+                    Shape& reference = shape;
+                    pointer->area(1);
+                    reference.area(2);
+                    return 0;
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "area");
+        assertEquals(2, calls.size());
+        for (Callable call : calls) {
+            assertEquals("area", resolved(call).getName().toString());
+        }
+    }
+
     /**
      * Java выбирает перегрузку без упаковки, если такая есть (JLS 15.12.2): для int-аргумента
      * {@code f(long)} лучше {@code f(Integer)}, а упакованный аргумент точно совпадает с

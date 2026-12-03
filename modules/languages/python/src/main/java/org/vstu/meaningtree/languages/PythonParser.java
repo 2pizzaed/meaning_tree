@@ -829,6 +829,11 @@ public class PythonParser extends LanguageParser {
                 }
                 DeclarationModifier visibility = DeclarationModifier.PUBLIC;
                 modifiers.add(visibility);
+                // Методы Python виртуальны: вызов всегда ищется по классу объекта
+                if (!modifiers.contains(DeclarationModifier.STATIC) && !func.getName().toString().equals("__init__")
+                        && !func.getName().toString().equals("__del__")) {
+                    modifiers.add(DeclarationModifier.VIRTUAL);
+                }
                 MethodDefinition method = func.makeMethod(type, modifiers);
                 MethodDeclaration decl = ((MethodDeclaration) method.getDeclaration());
                 if (method.getName().toString().equals("__del__") && decl.getArguments().size() == 1) {

@@ -1325,6 +1325,9 @@ public class JavaViewer extends LanguageViewer {
 
     private String toStringMethodSignature(MethodDeclaration methodDeclaration, boolean defaultMethod) {
         StringBuilder builder = new StringBuilder();
+        if (methodDeclaration.getModifiers().contains(DeclarationModifier.OVERRIDE)) {
+            builder.append("@Override\n").append(indent(""));
+        }
         builder.append(toStringAnnotations(methodDeclaration.getAnnotations()));
 
         String modifiersList = toString(methodDeclaration.getModifiers());

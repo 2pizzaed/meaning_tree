@@ -407,7 +407,9 @@ export type DeclarationModifier =
     | "abstract"
     | "virtual"
     | "const"
-    | "static";
+    | "static"
+    /** Метод объявлен переопределяющим: `@Override` в Java, `override` в C++. */
+    | "override";
 
 /** `Range.Direction`. */
 export type RangeDirection = "up" | "down" | "unknown";
@@ -1444,6 +1446,14 @@ export interface MethodDeclarationNode
      * элемента.
      */
     overridden_from_ids?: AstId[];
+    /**
+     * Вызов диспетчеризуется по классу объекта: метод объявлен `virtual`, абстрактным или
+     * `override`, либо переопределяет виртуальный метод. Java и Python помечают `virtual` все
+     * методы, кроме статических и закрытых. Связь `overridden_from_ids` при `is_virtual: false`
+     * в C++ означает сокрытие невиртуального метода базы. Выводится из `modifiers` и
+     * `overridden_from_ids`, при чтении не используется.
+     */
+    is_virtual: boolean;
 }
 
 export interface FunctionDeclarationNode extends NodeBase<"function_declaration"> {

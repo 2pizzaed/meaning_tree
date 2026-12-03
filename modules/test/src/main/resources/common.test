@@ -4692,7 +4692,7 @@ group: Comments
             {
                 /**Account.*/
                 public:
-                    int f()
+                    virtual int f()
                     {
                         /**Sum.*/
                         // line

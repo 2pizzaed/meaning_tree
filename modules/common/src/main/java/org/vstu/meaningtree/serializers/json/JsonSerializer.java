@@ -2678,6 +2678,8 @@ public class JsonSerializer implements Serializer<JsonObject> {
             decl.getOverriddenFrom().forEach(ancestor -> overridden.add(ancestor.getId()));
             json.add("overridden_from_ids", overridden);
         }
+        // Выводится из modifiers и overridden_from_ids, поэтому при чтении не нужен
+        json.addProperty("is_virtual", decl.isVirtual());
         return json;
     }
 

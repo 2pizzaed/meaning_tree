@@ -760,6 +760,9 @@ public class CppParser extends LanguageParser {
         if (hasSpecifier(node, "virtual")) {
             modifiers.add(DeclarationModifier.VIRTUAL);
         }
+        if (hasVirtualSpecifier(declarator, "override")) {
+            modifiers.add(DeclarationModifier.OVERRIDE);
+        }
 
         CompoundStatement body = fromBlock(node.getChildByFieldName("body"));
         if (type.isNull()) {
@@ -807,6 +810,9 @@ public class CppParser extends LanguageParser {
         }
         if (hasSpecifier(node, "virtual")) {
             modifiers.add(DeclarationModifier.VIRTUAL);
+        }
+        if (hasVirtualSpecifier(functionDeclarator, "override")) {
+            modifiers.add(DeclarationModifier.OVERRIDE);
         }
         if (hasStorageSpecifier(node, "static")) {
             modifiers.add(DeclarationModifier.STATIC);
@@ -869,6 +875,26 @@ public class CppParser extends LanguageParser {
         for (int i = 0; i < node.getChildCount(); i++) {
             TSNode child = node.getChild(i);
             if (child.getType().equals("type_qualifier") && getCodePiece(child).equals("const")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@code override} или {@code final} после списка параметров. Стоит в деклараторе функции,
+     * который может быть обёрнут деклараторами указателя или ссылки на возвращаемое значение.
+     */
+    private boolean hasVirtualSpecifier(TSNode declarator, String value) {
+        if (declarator == null || declarator.isNull()) {
+            return false;
+        }
+        for (int i = 0; i < declarator.getNamedChildCount(); i++) {
+            TSNode child = declarator.getNamedChild(i);
+            if (child.getType().equals("virtual_specifier") && getCodePiece(child).equals(value)) {
+                return true;
+            }
+            if (child.getType().endsWith("declarator") && hasVirtualSpecifier(child, value)) {
                 return true;
             }
         }

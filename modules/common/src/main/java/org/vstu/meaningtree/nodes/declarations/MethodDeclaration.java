@@ -110,6 +110,33 @@ public class MethodDeclaration extends FunctionDeclaration implements NestedDecl
     }
 
     /**
+     * Вызов метода диспетчеризуется по классу объекта. Метод виртуален, если объявлен
+     * виртуальным, абстрактным или переопределяющим, либо переопределяет виртуальный метод:
+     * в C++ {@code void f()} в наследнике виртуален, если {@code f} виртуален в базе, хотя
+     * {@code virtual} при нём не написан.
+     * <p>
+     * Языки с виртуальными по умолчанию методами (Java, Python) ставят {@link DeclarationModifier#VIRTUAL}
+     * при разборе. Метод, совпавший по сигнатуре с невиртуальным методом базы C++, связан с ним
+     * через {@link #getOverriddenFrom()}, но виртуальным не считается: это сокрытие, а не
+     * переопределение.
+     */
+    public boolean isVirtual() {
+        return isVirtual(new java.util.HashSet<>());
+    }
+
+    private boolean isVirtual(java.util.Set<MethodDeclaration> visited) {
+        if (!visited.add(this)) {
+            return false;
+        }
+        if (modifiers.contains(DeclarationModifier.VIRTUAL)
+                || modifiers.contains(DeclarationModifier.ABSTRACT)
+                || modifiers.contains(DeclarationModifier.OVERRIDE)) {
+            return true;
+        }
+        return overriddenFrom.stream().anyMatch(ancestor -> ancestor.isVirtual(visited));
+    }
+
+    /**
      * Нашлось несколько методов предков с этой сигнатурой на одном расстоянии, и выбрать один
      * правилами языка нельзя. Связь при этом сохранена целиком — потребитель видит все варианты
      * и знает, что это не выбор, а неоднозначность.

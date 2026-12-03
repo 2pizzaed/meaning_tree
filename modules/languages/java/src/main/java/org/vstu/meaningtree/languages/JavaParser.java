@@ -874,7 +874,8 @@ public class JavaParser extends LanguageParser {
         Identifier identifier = fromScopedIdentifierTSNode(node.getChildByFieldName("name"));
         List<DeclarationArgument> parameters = fromMethodParameters(node.getChildByFieldName("parameters"));
 
-        if (!modifiers.contains(DeclarationModifier.STATIC)) {
+        // Закрытый метод в Java не переопределяется: вызов связывается статически
+        if (!modifiers.contains(DeclarationModifier.STATIC) && !modifiers.contains(DeclarationModifier.PRIVATE)) {
             modifiers.add(DeclarationModifier.VIRTUAL);
         }
 
@@ -963,6 +964,13 @@ public class JavaParser extends LanguageParser {
         List<DeclarationModifier> modifiers = new ArrayList<>();
 
         for (int i = 0; i < node.getChildCount(); i++) {
+            if (node.getChild(i).getType().equals("marker_annotation")
+                    && getCodePiece(node.getChild(i).getChildByFieldName("name")).equals("Override")) {
+                // То же, что override в C++: одна запись в дереве, а не аннотация в одном языке
+                // и модификатор в другом
+                modifiers.add(DeclarationModifier.OVERRIDE);
+                continue;
+            }
             if (node.getChild(i).getType().equals("marker_annotation")) {
                 annotations.add(new Annotation(
                         (SimpleIdentifier) parseTSNode(node.getChild(i).getChildByFieldName("name")))

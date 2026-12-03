@@ -76,10 +76,18 @@ public final class OverrideResolver {
                 .toList();
     }
 
+    /**
+     * Закрытый невиртуальный метод не переопределяет и не переопределяется: в Java и Python
+     * наследник с той же сигнатурой объявляет новый метод. Закрытый виртуальный метод C++
+     * переопределять можно, поэтому смотрится и виртуальность.
+     */
     private boolean isResolvable(MethodDeclaration method) {
         return !(method instanceof ObjectConstructorDeclaration)
                 && !(method instanceof ObjectDestructorDeclaration)
-                && !method.getModifiers().contains(DeclarationModifier.STATIC);
+                && !method.getModifiers().contains(DeclarationModifier.STATIC)
+                && !(method.getModifiers().contains(DeclarationModifier.PRIVATE)
+                        && !method.getModifiers().contains(DeclarationModifier.VIRTUAL)
+                        && !method.getModifiers().contains(DeclarationModifier.ABSTRACT));
     }
 
     /**

@@ -44,7 +44,8 @@ public interface Serializer<T> {
         } else if (i instanceof MeaningTree mt) {
             return serialize(mt);
         }
-        return serialize(i);
+        // Не serialize(i): статический тип остаётся NodeIterable, и вызов выбрал бы этот же метод
+        throw new UnsupportedOperationException("Not supported format for serialization");
     }
 
 

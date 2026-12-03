@@ -3,6 +3,7 @@ package org.vstu.meaningtree.serialization;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.nodes.Node;
@@ -28,6 +29,7 @@ import org.vstu.meaningtree.nodes.types.user.GenericClass;
 import org.vstu.meaningtree.nodes.types.user.GenericStructure;
 import org.vstu.meaningtree.nodes.types.user.Interface;
 import org.vstu.meaningtree.nodes.types.user.Structure;
+import org.vstu.meaningtree.iterators.utils.NodeIterable;
 import org.vstu.meaningtree.serializers.model.UniversalDeserializer;
 import org.vstu.meaningtree.serializers.model.UniversalSerializer;
 import org.vstu.meaningtree.serializers.rdf.RDFDeserializer;
@@ -36,12 +38,14 @@ import org.vstu.meaningtree.serializers.rdf.RDFSerializer;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Круговой проход через Universal-формат и построенный на нём RDF. Формат поддерживает только
@@ -185,6 +189,14 @@ public class UniversalSerializerTests {
             list.add(new Expr("c++", code));
         }
         return list;
+    }
+
+    /** NodeIterable, не являющийся узлом или деревом, не сериализуется: исключение, а не бесконечная рекурсия. */
+    @Test
+    void nonNodeIterableIsRejected() {
+        NodeIterable iterable = Collections::emptyIterator;
+
+        assertThrows(UnsupportedOperationException.class, () -> new UniversalSerializer().serialize(iterable));
     }
 
     private static List<NamedNode> nodes() {

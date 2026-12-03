@@ -4,7 +4,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
-import org.vstu.meaningtree.nodes.types.OptionalType;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
@@ -16,7 +15,14 @@ import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Optional;
 
-/** Static typing compatibility for Python's bool/int/float numeric tower. */
+/**
+ * Static typing compatibility for Python's bool/int/float numeric tower.
+ * <p>
+ * {@code None} в аннотацию без {@code | None} по правилам типизации — ошибка, но правило
+ * {@link #nullCompatibility} здесь не переопределено и отвечает «неизвестно»: парсер хранит голую
+ * аннотацию {@code x: int} как объявление со значением {@code None}, и отличить её от явного
+ * {@code x: int = None} нельзя.
+ */
 public final class PythonTypeConversionSemantics implements TypeConversionSemantics {
     @Override
     public @NotNull Optional<ConversionCompatibility> overrideCompatibility(
@@ -42,17 +48,6 @@ public final class PythonTypeConversionSemantics implements TypeConversionSemant
             return Optional.of(verdict(target instanceof IntType || target instanceof FloatType));
         }
         return Optional.of(verdict(source instanceof IntType && target instanceof FloatType));
-    }
-
-    /**
-     * {@code None} допустим там, где аннотация разрешает его явно ({@code Optional[T]},
-     * {@code T | None}). Для прочих аннотаций ответа нет, хотя по правилам типизации это ошибка:
-     * парсер хранит голую аннотацию {@code x: int} как объявление со значением {@code None}, и
-     * отличить её от явного {@code x: int = None} нельзя.
-     */
-    @Override
-    public @NotNull ConversionCompatibility nullCompatibility(@NotNull Type target) {
-        return target instanceof OptionalType ? ConversionCompatibility.COMPATIBLE : ConversionCompatibility.UNKNOWN;
     }
 
     private boolean isPythonPrimitive(Type type) {

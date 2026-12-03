@@ -189,9 +189,6 @@ public class UniversalSerializer implements Serializer<AbstractSerializedNode> {
                 put("keyType", serialize(dict.getKeyType()));
                 put("valueType", serialize(dict.getValueType()));
             }});
-            case OptionalType opt -> new SerializedNode("OptionalType", new HashMap<>() {{
-                put("targetType", serialize(opt.getTargetType()));
-            }});
             case TypeAlternatives alt -> new SerializedNode("TypeAlternatives", new HashMap<>() {{
                 put("alternatives", serialize(alt.get()));
             }});

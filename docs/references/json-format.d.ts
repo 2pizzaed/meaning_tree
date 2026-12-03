@@ -221,6 +221,7 @@ export interface ScopeNodeRef {
     is_const?: boolean;
     is_forward_reference?: boolean;
     is_boxed?: boolean;
+    is_nullable?: boolean;
 
     /* Метаданные выражения (см. withNodeMetadata) */
     value_estimate?: ExpressionValueEstimate;
@@ -1174,6 +1175,8 @@ export interface TypeBase<T extends string> extends NodeBase<T> {
     is_forward_reference: boolean;
     /** Упакованный примитив (`Integer` в Java); только у числовых и логического типов. */
     is_boxed: boolean;
+    /** Отсутствие значения разрешено явно (`Optional[T]`, `T | None`). */
+    is_nullable: boolean;
 }
 
 /** `size` — разрядность; `unsigned` присутствует только у `int_type`. */
@@ -1263,11 +1266,6 @@ export interface GenericUserTypeNode
     templates: AnyType[];
 }
 
-/** `Optional<T>`. Имя типа получено транслитерацией. */
-export interface OptionalTypeNode extends TypeBase<"optional_type"> {
-    target: AnyType;
-}
-
 /** Тип-литерал. Имя типа получено транслитерацией. */
 export interface LiteralTypeNode extends TypeBase<"literal_type"> {
     literal: AnyNode;
@@ -1298,7 +1296,6 @@ export type AnyType =
     | DictionaryTypeNode
     | UserTypeNode
     | GenericUserTypeNode
-    | OptionalTypeNode
     | LiteralTypeNode
     | TypeAlternativesNode
     | TupleTypeNode
@@ -1737,7 +1734,6 @@ export type NodeTypeName =
     | "list_unpacking_assignment_statement"
     | "list_unpacking_variable_declaration"
     | "character_type"
-    | "optional_type"
     | "literal_type"
     | "type_alternatives"
     | "tuple_type"

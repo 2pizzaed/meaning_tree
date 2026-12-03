@@ -1159,9 +1159,11 @@ public class PythonViewer extends LanguageViewer {
             typeStr = "Literal[%s]".formatted(literal.getLiteral());
         } else if (type instanceof TypeAlternatives typeAlt) {
             typeStr = typeAlt.get().stream().map(this::typeToString).collect(Collectors.joining(" | "));
-        } else if (type instanceof OptionalType optType) {
-            typeStr = "%s | None".formatted(typeToString(optType.getTargetType()));
         }
+        if (type.isNullable()) {
+            typeStr = "%s | None".formatted(typeStr);
+        }
+        // Кавычки охватывают и None: 'Foo' | None во время исполнения — ошибка (str | None)
         return type.isForwardReference() ? "'%s'".formatted(typeStr) : typeStr;
     }
 

@@ -67,6 +67,7 @@ import org.vstu.meaningtree.nodes.statements.loops.*;
 import org.vstu.meaningtree.nodes.statements.loops.control.BreakStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.ContinueStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.JumpStatement;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.types.*;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.nodes.types.containers.*;
@@ -1783,7 +1784,9 @@ public class JavaViewer extends LanguageViewer {
     }
 
     private String toStringType(Type type) {
-        if (type.isBoxed()) {
+        // У примитива нет null: явно допускающий его примитив (Optional[int]) — это обёртка.
+        // Ссылочный тип в Java и так допускает null, признак для него ничего не меняет
+        if (type.isBoxed() || type.isNullable() && type instanceof ScalarType) {
             return wrapperTypeName(type);
         }
         return switch (type) {
@@ -1799,7 +1802,6 @@ public class JavaViewer extends LanguageViewer {
             case SetType setType -> toStringSetType(setType);
             case DictionaryType dictType -> toStringDictionaryType(dictType);
             case PlainCollectionType plain -> toStringPlainCollectionType(plain);
-            case OptionalType optionalType -> "Optional<%s>".formatted(wrapperTypeName(optionalType.getTargetType()));
             default -> throw new IllegalStateException("Unexpected value: " + type.getClass());
         };
     }

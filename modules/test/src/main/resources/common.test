@@ -2655,6 +2655,21 @@ group: Functions
                 return first
 
 
+    case: FunctionWithNullableAnnotation
+        main python:
+            def pick(value: Optional[int], name: Node | None) -> int | None:
+                return value
+
+        python:
+            def pick(value: int | None, name: Node | None) -> int | None:
+                return value
+
+        java:
+            public static Integer pick(Integer value, Node name) {
+                return value;
+            }
+
+
     case: FunctionWithBoxedTypes
         main java:
             public static Integer pick(Integer left, int right, Boolean flag) {

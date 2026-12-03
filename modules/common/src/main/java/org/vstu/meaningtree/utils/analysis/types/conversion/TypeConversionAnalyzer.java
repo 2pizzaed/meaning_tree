@@ -6,6 +6,7 @@ import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
+import org.vstu.meaningtree.nodes.types.TypeModifier;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.*;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
@@ -92,13 +93,44 @@ public class TypeConversionAnalyzer {
         // У литерала null нет своего типа (вывод даёт неизвестный), поэтому он узнаётся по
         // выражению, а ответ зависит только от целевого типа
         if (value instanceof NullLiteral) {
-            return semantics.nullCompatibility(target);
+            return target.isNullable()
+                    ? ConversionCompatibility.COMPATIBLE
+                    : semantics.nullCompatibility(target);
         }
         if (source instanceof UnknownType) {
             return ConversionCompatibility.UNKNOWN;
         }
+        if (source.isNullable() || target.isNullable()) {
+            return nullableCompatibility(source, target, kind, siteKind, value, scope);
+        }
         return semantics.overrideCompatibility(source, target, kind, siteKind, value, scope)
                 .orElseGet(() -> commonCompatibility(source, target, kind));
+    }
+
+    /**
+     * {@link TypeModifier#NULLABLE} добавляет к значениям типа {@code null}, поэтому сводится к
+     * преобразованию самих типов:
+     * <ul>
+     *     <li>{@code T} или {@code T?} в {@code U?} — как {@code T} в {@code U};</li>
+     *     <li>{@code T?} в {@code U}, который {@code null} принимает по правилам языка (ссылочный
+     *     тип в Java), — тоже;</li>
+     *     <li>{@code T?} в прочий {@code U} — неизвестно: допустимо, только если значение в этом
+     *     месте уже проверено на {@code null}, а это вопрос анализа потока, а не типов.</li>
+     * </ul>
+     */
+    private ConversionCompatibility nullableCompatibility(
+            Type source,
+            Type target,
+            ConversionKind kind,
+            @Nullable ConversionSiteKind siteKind,
+            @Nullable Expression value,
+            ScopeTable scope) {
+        if (source.isNullable() && !target.isNullable()
+                && semantics.nullCompatibility(target) != ConversionCompatibility.COMPATIBLE) {
+            return ConversionCompatibility.UNKNOWN;
+        }
+        return compatibility(source.without(TypeModifier.NULLABLE), target.without(TypeModifier.NULLABLE),
+                kind, siteKind, value, scope);
     }
 
     /** Performs a non-mutating pass over all supported value-transfer sites. */

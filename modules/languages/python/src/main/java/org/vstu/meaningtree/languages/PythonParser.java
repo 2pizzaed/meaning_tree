@@ -1202,6 +1202,12 @@ public class PythonParser extends LanguageParser {
         return getNamedChildWithoutExtras(body, 0).equals(expressionStatement);
     }
 
+    /** {@code Optional[T]} и {@code T | None}: тот же тип с признаком явного {@code None}. */
+    private static Type nullable(Type type) {
+        type.setNullable(true);
+        return type;
+    }
+
     private Type determineType(TSNode typeNode) {
         if (typeNode.isNull()) {
             return new UnknownType();
@@ -1234,9 +1240,9 @@ public class PythonParser extends LanguageParser {
             boolean hasOptional = components.stream().anyMatch((t) -> t.getType().equals("none"));
             List<Type> types = components.stream().filter(t -> !t.getType().equals("none")).map(this::determineType).toList();
             if (hasOptional && types.size() == 1) {
-                return new OptionalType(types.getFirst());
+                return nullable(types.getFirst());
             } else if (hasOptional && types.size() > 1) {
-                return new OptionalType(new TypeAlternatives(types));
+                return nullable(new TypeAlternatives(types));
             } else if (types.size() == 1) {
                 return types.getFirst(); // never be possible here
             } else {
@@ -1260,9 +1266,9 @@ public class PythonParser extends LanguageParser {
             boolean hasOptional = components.stream().anyMatch((t) -> t.getType().equals("none"));
             List<Type> types = components.stream().filter(t -> !t.getType().equals("none")).map(this::determineType).toList();
             if (hasOptional && types.size() == 1) {
-                return new OptionalType(types.getFirst());
+                return nullable(types.getFirst());
             } else if (hasOptional && types.size() > 1) {
-                return new OptionalType(new TypeAlternatives(types));
+                return nullable(new TypeAlternatives(types));
             } else if (types.size() == 1) {
                 return types.getFirst(); // never be possible here
             } else {
@@ -1298,7 +1304,7 @@ public class PythonParser extends LanguageParser {
             }
             switch (typeName) {
                 case "Optional":
-                    return new OptionalType(genericTypes.getFirst());
+                    return nullable(genericTypes.getFirst());
                 case "Union":
                     return new TypeAlternatives(genericTypes);
                 case "list", "List":

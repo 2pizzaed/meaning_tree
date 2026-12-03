@@ -80,7 +80,7 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
                  "FloatType", "IntType", "PointerType",
                  "ReferenceType", "ArrayType", "ListType",
                  "OrderedDictionaryType", "UnorderedDictionaryType", "SetType", "UnmodifiableListType",
-                 "Class", "Enum", "Structure", "Interface", "OptionalType",
+                 "Class", "Enum", "Structure", "Interface",
                  "LiteralType", "TypeAlternatives", "TupleType",
                  "GenericClass", "UnknownType", "NoReturn" -> deserializeType(serialized);
             default -> deserializeOther(serialized);
@@ -221,7 +221,6 @@ public class UniversalDeserializer implements Deserializer<AbstractSerializedNod
             case "OrderedDictionaryType" -> new OrderedDictionaryType((Type) deserialize(serialized.fields.get("keyType")),
                     (Type) deserialize(serialized.fields.get("valueType")));
             case "Class" -> new org.vstu.meaningtree.nodes.types.user.Class((Identifier) deserialize(serialized.fields.get("name")));
-            case "OptionalType" -> new OptionalType((Type) deserialize(serialized.fields.get("targetType")));
             case "LiteralType" -> new LiteralType((Literal) deserialize(serialized.fields.get("literal")));
             case "TypeAlternatives" -> new TypeAlternatives((List<Type>) deserializeList((SerializedListNode) serialized.fields.get("alternatives")));
             case "TupleType" -> new TupleType((List<Type>) deserializeList((SerializedListNode) serialized.fields.get("elements")));

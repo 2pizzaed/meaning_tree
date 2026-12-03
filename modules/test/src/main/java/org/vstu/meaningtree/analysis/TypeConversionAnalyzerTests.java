@@ -5,7 +5,6 @@ import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.types.UnknownType;
-import org.vstu.meaningtree.nodes.types.OptionalType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
@@ -240,8 +239,27 @@ public class TypeConversionAnalyzerTests {
         assertEquals(ConversionCompatibility.COMPATIBLE, nullTo(cpp, new PointerType(new IntType())));
         assertEquals(ConversionCompatibility.UNKNOWN, nullTo(cpp, new IntType()), "литерал может быть NULL, а это 0");
         TypeConversionAnalyzer python = new TypeConversionAnalyzer(new PythonTypeConversionSemantics());
-        assertEquals(ConversionCompatibility.COMPATIBLE, nullTo(python, new OptionalType(new IntType())));
+        assertEquals(ConversionCompatibility.COMPATIBLE, nullTo(python, nullable(new IntType())));
         assertEquals(ConversionCompatibility.UNKNOWN, nullTo(python, new IntType()));
+    }
+
+    @Test
+    void nullableAddsOnlyNullToTheValuesOfAType() {
+        TypeConversionAnalyzer java = new TypeConversionAnalyzer(new JavaTypeConversionSemantics());
+
+        // T -> U? и T? -> U? сводятся к T -> U
+        assertTrue(java.isCompatible(new IntType(32), nullable(new IntType(64)), ConversionKind.IMPLICIT));
+        assertFalse(java.isCompatible(nullable(new IntType(64)), nullable(new IntType(32)), ConversionKind.IMPLICIT));
+        // T? -> U, где U принимает null (обёртка в Java), — тоже
+        assertTrue(java.isCompatible(nullable(new IntType(32)), boxed(new IntType(32)), ConversionKind.IMPLICIT));
+        // T? -> примитив зависит от того, проверено ли значение на null, а это не вопрос типов
+        assertEquals(ConversionCompatibility.UNKNOWN, java.compatibility(nullable(new IntType(32)), new IntType(32),
+                ConversionKind.IMPLICIT, null, null, new ScopeTable()));
+    }
+
+    private static Type nullable(Type type) {
+        type.setNullable(true);
+        return type;
     }
 
     private static ConversionCompatibility nullTo(TypeConversionAnalyzer analyzer, Type target) {

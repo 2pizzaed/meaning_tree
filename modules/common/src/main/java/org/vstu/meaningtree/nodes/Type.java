@@ -65,6 +65,14 @@ public abstract class Type extends Identifier {
         set(TypeModifier.BOXED, boxed);
     }
 
+    public boolean isNullable() {
+        return has(TypeModifier.NULLABLE);
+    }
+
+    public void setNullable(boolean nullable) {
+        set(TypeModifier.NULLABLE, nullable);
+    }
+
     /**
      * Равны ли типы, если не учитывать перечисленные признаки верхнего уровня. Признаки
      * вложенных типов сравниваются всегда: {@code const int *} и {@code int *} различаются при

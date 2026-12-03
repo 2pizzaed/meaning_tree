@@ -12,6 +12,7 @@ import org.vstu.meaningtree.languages.helpers.MultiCatchSplitter;
 import org.vstu.meaningtree.languages.helpers.ResourceContextLowerer;
 import org.vstu.meaningtree.languages.helpers.ScopeDeclarationLowerer;
 import org.vstu.meaningtree.languages.support.features.NonlocalBindingFeature;
+import org.vstu.meaningtree.languages.support.features.NullableValueTypeFeature;
 import org.vstu.meaningtree.languages.helpers.ReferenceToPointerLowerer;
 import org.vstu.meaningtree.languages.helpers.TryElseLowerer;
 import org.vstu.meaningtree.languages.support.features.NonDirectionalRangeForFeature;
@@ -303,6 +304,8 @@ public class CppViewer extends LanguageViewer {
         // то, что переписать не удалось, и это в Си действительно невыразимо
         registerUnsupportedFeature(new ReferenceTypeFeature(this::isCMode));
         registerUnsupportedFeature(MatMulOp.class);
+        // Optional[int] из Python: std::optional потребовал бы и std::nullopt вместо nullptr
+        registerUnsupportedFeature(new NullableValueTypeFeature());
         // Генераторы и итераторы в C++ не поддерживаются на этом этапе. Запрет объявлен явно:
         // GeneratorDefinition наследует FunctionDefinition, а IteratorDefinition —
         // ClassDefinition, и подъём по надклассу молча отрисовал бы их обычной функцией

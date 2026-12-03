@@ -356,6 +356,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
             json.addProperty("is_const", type.isConst());
             json.addProperty("is_forward_reference", type.isForwardReference());
             json.addProperty("is_boxed", type.isBoxed());
+            json.addProperty("is_nullable", type.isNullable());
         } else if (node instanceof Identifier identifier) {
             json.add("identifier", serializeScopeIdentifier(identifier));
         }
@@ -631,7 +632,6 @@ public class JsonSerializer implements Serializer<JsonObject> {
             case GenericInterface t -> serializeGenericUserType(t);
             case GenericUserType t -> serializeGenericUserType(t);
             case UserType t -> serializeUserType(t);
-            case OptionalType t -> serializeOptionalType(t);
             case TypeAlternatives t -> serializeTypeAlternatives(t);
             case LiteralType t -> serializeLiteralType(t);
             case TupleType t -> serializeTupleType(t);
@@ -2361,6 +2361,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         json.addProperty("is_const", t.isConst());
         json.addProperty("is_forward_reference", t.isForwardReference());
         json.addProperty("is_boxed", t.isBoxed());
+        json.addProperty("is_nullable", t.isNullable());
         return json;
     }
 
@@ -2448,13 +2449,6 @@ public class JsonSerializer implements Serializer<JsonObject> {
     private JsonObject serializeUserType(@NotNull UserType t) {
         JsonObject json = serializeType(t);
         json.add("name", serialize(t.getQualifiedName()));
-        return json;
-    }
-
-    @NotNull
-    private JsonObject serializeOptionalType(@NotNull OptionalType t) {
-        JsonObject json = serializeType(t);
-        json.add("target", serialize(t.getTargetType()));
         return json;
     }
 

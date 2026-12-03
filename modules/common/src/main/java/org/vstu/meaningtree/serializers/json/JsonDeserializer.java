@@ -606,6 +606,9 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             if (json.has("is_boxed") && !json.get("is_boxed").isJsonNull()) {
                 restoredType.setBoxed(json.get("is_boxed").getAsBoolean());
             }
+            if (json.has("is_nullable") && !json.get("is_nullable").isJsonNull()) {
+                restoredType.setNullable(json.get("is_nullable").getAsBoolean());
+            }
         }
 
         if (node instanceof Statement stmt && json.has("jump_label")) {
@@ -1404,9 +1407,6 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                 }
                 yield new GenericUserType(name, templates.toArray(new Type[0]));
             }
-            case "optional_type" -> new OptionalType(
-                    (Type) deserialize(json.getAsJsonObject("target"))
-            );
             case "literal_type" -> new LiteralType(
                     (Literal) deserialize(json.getAsJsonObject("literal"))
             );

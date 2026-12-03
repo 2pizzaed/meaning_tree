@@ -5,6 +5,8 @@ import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.iterators.utils.NodeInfo;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Node;
+import org.vstu.meaningtree.nodes.declarations.FieldDeclaration;
+import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.declarations.SeparatedVariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
@@ -81,6 +83,33 @@ public class ExpressionValueEvaluator {
         for (NodeInfo info : tree) {
             if (info.node() instanceof Expression expression) {
                 estimate(expression, pointOf(expression));
+            }
+        }
+        markEffectivelyConstantVariables();
+    }
+
+    /**
+     * Отмечает у каждой локальной переменной, переприсваивается ли она после объявления (режим
+     * {@link MutationScanner.Mode#SCALAR}: речь о самой переменной, а не о содержимом объекта, на
+     * который она ссылается). Вместе с {@code real_type} инициализатора это даёт класс объекта
+     * в переменной без анализа потока на стороне потребителя.
+     * <p>
+     * Поля не отмечаются: их меняют методы класса через {@code this.x} и {@code self.x}, а
+     * {@link MutationScanner} узнаёт переменную только по имени. Поле узнаётся по месту в теле
+     * класса, а не по узлу {@link FieldDeclaration}: Java-парсер строит его и для локальной
+     * переменной с модификаторами ({@code final int x}).
+     */
+    private void markEffectivelyConstantVariables() {
+        for (NodeInfo info : tree) {
+            if (!(info.node() instanceof VariableDeclaration declaration) || isClassMember(declaration)) {
+                continue;
+            }
+            boolean known = (declaration.getType() != null && declaration.getType().isConst())
+                    || scopeRootOf(declaration).isPresent();
+            for (VariableDeclarator declarator : declaration.getDeclarators()) {
+                declarator.setEffectivelyConstant(known
+                        ? isEffectivelyConstant(declaration, declarator.getIdentifier(), MutationScanner.Mode.SCALAR)
+                        : null);
             }
         }
     }
@@ -381,6 +410,13 @@ public class ExpressionValueEvaluator {
         return scopeRootOf(declaration)
                 .map(root -> !summaryOf(root, mode).mayModifyBesidesItsDeclaration(identifier.getName()))
                 .orElse(false);
+    }
+
+    private boolean isClassMember(VariableDeclaration declaration) {
+        return scopeRootOf(declaration)
+                .map(root -> tree.getNodeById(root.getId()))
+                .map(root -> root.parentNode() instanceof ClassDefinition)
+                .orElse(declaration instanceof FieldDeclaration);
     }
 
     private MutationScanner.Summary summaryOf(Node node, MutationScanner.Mode mode) {

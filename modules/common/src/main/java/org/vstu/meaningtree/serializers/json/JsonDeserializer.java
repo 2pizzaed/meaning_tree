@@ -1772,6 +1772,9 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             if (declJson.has("real_type") && !declJson.get("real_type").isJsonNull()) {
                 declarator.setRealType((Type) deserialize(declJson.getAsJsonObject("real_type")));
             }
+            if (declJson.has("is_effectively_constant") && !declJson.get("is_effectively_constant").isJsonNull()) {
+                declarator.setEffectivelyConstant(declJson.get("is_effectively_constant").getAsBoolean());
+            }
             declarators.add(declarator);
         }
         return declarators;

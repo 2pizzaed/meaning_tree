@@ -1376,6 +1376,8 @@ public class JsonSerializer implements Serializer<JsonObject> {
                 jsonDeclaration.add("rvalue", serialize(varDecl.getRValue()));
             }
             jsonDeclaration.add("real_type", serialize(varDecl.getRealType()));
+            varDecl.getEffectivelyConstant().ifPresent(
+                    constant -> jsonDeclaration.addProperty("is_effectively_constant", constant));
             declarators.add(jsonDeclaration);
         }
 

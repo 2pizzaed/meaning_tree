@@ -11,6 +11,7 @@ import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.utils.InternalNode;
 
 import java.util.Objects;
+import java.util.Optional;
 
 @InternalNode
 public class VariableDeclarator extends Node implements HasComputedType {
@@ -23,6 +24,14 @@ public class VariableDeclarator extends Node implements HasComputedType {
      * вычисляется type inferrer'ом по rvalue (полезно для статического анализа, например при полиморфизме).
      */
     @TreeNode private Type realType = new UnknownType();
+
+    /**
+     * Переменная не переприсваивается после объявления; см.
+     * {@link org.vstu.meaningtree.utils.analysis.expressions.ExpressionValueEvaluator#isEffectivelyConstant}.
+     * Вычисляется анализом, поэтому в равенство узлов не входит. {@code null} — анализ не
+     * выполнялся или область переменной неизвестна.
+     */
+    @Nullable private Boolean effectivelyConstant;
 
     public VariableDeclarator(SimpleIdentifier identifier, @Nullable Expression rvalue) {
         this.identifier = identifier;
@@ -62,6 +71,14 @@ public class VariableDeclarator extends Node implements HasComputedType {
     @Override
     public void setRealType(Type realType) {
         this.realType = realType;
+    }
+
+    public Optional<Boolean> getEffectivelyConstant() {
+        return Optional.ofNullable(effectivelyConstant);
+    }
+
+    public void setEffectivelyConstant(@Nullable Boolean effectivelyConstant) {
+        this.effectivelyConstant = effectivelyConstant;
     }
 
     @Override

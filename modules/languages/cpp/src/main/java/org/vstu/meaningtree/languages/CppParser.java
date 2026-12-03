@@ -739,6 +739,8 @@ public class CppParser extends LanguageParser {
         }
 
         Type type = fromType(node.getChildByFieldName("type"));
+        // const стоит рядом с типом отдельным узлом: без этого const-поле читалось изменяемым
+        applyConstQualifier(node, type);
         TSNode declarator = node.getChildByFieldName("declarator");
         SimpleIdentifier name = (SimpleIdentifier) fromIdentifier(declarator);
         TSNode defaultValue = node.getChildByFieldName("default_value");

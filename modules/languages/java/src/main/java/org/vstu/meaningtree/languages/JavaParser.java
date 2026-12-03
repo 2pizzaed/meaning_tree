@@ -951,6 +951,7 @@ public class JavaParser extends LanguageParser {
             modifiers.addAll(fromModifiers(annotations, node.getChild(currentChildIndex)));
         }
 
+        modifiers.remove(DeclarationModifier.CONST);
         VariableDeclaration declaration = fromVariableDeclarationTSNode(node);
         var result = new FieldDeclaration(declaration.getType(), modifiers, declaration.getDeclarators());
         result.setAnnotations(annotations);
@@ -1748,6 +1749,8 @@ public class JavaParser extends LanguageParser {
 
         Type type = fromTypeTSNode(node.getChildByFieldName("type"));
 
+        // final у переменной и поля — это константность значения, а не отдельный модификатор:
+        // так же записывается const в C++. Иначе final хранился дважды и дважды печатался
         if (modifiers.contains(DeclarationModifier.CONST)) {
             type.setConst(true);
         }
@@ -1764,12 +1767,7 @@ public class JavaParser extends LanguageParser {
             declarators.add(decl);
         }
 
-        if (!modifiers.isEmpty()) {
-            var result = new FieldDeclaration(type, modifiers, declarators);
-            result.setAnnotations(annotations);
-            return result;
-        }
-
+        // Локальная переменная остаётся переменной и с модификатором: final уже в типе
         var decl = new VariableDeclaration(type, declarators);
         decl.setAnnotations(annotations);
         return decl;

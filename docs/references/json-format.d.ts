@@ -406,6 +406,10 @@ export type DeclarationModifier =
     | "protected"
     | "abstract"
     | "virtual"
+    /**
+     * `final` метода или класса в Java. Константность переменной и поля сюда не входит: она
+     * хранится в типе (`is_const`) для всех языков, `final int x` в Java как `const int x` в C++.
+     */
     | "const"
     | "static"
     /** Метод объявлен переопределяющим: `@Override` в Java, `override` в C++. */

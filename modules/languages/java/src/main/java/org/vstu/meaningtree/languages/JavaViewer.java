@@ -1401,7 +1401,12 @@ public class JavaViewer extends LanguageViewer {
     private String toStringFieldDeclaration(FieldDeclaration decl) {
         StringBuilder builder = new StringBuilder();
 
-        String modifiers = toString(decl.getModifiers());
+        // final константного поля печатает объявление по типу; модификатор CONST при константном
+        // типе (дерево, собранное не разбором Java) дал бы его второй раз
+        List<DeclarationModifier> fieldModifiers = decl.getType() != null && decl.getType().isConst()
+                ? decl.getModifiers().stream().filter(modifier -> modifier != DeclarationModifier.CONST).toList()
+                : decl.getModifiers();
+        String modifiers = toString(fieldModifiers);
         builder.append(modifiers);
         // Добавляем пробел в конце, если есть хотя бы один модификатор
         if (!builder.isEmpty()) {

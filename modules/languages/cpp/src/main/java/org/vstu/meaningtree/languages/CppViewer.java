@@ -190,9 +190,10 @@ public class CppViewer extends LanguageViewer {
         registerRenderer(ParenthesizedExpression.class, this::toStringParenthesizedExpression);
         registerRenderer(AssignmentExpression.class, this::toStringAssignmentExpression);
         registerRenderer(AssignmentStatement.class, this::toStringAssignmentStatement);
-        registerRenderer(IntType.class, this::toStringIntType);
-        registerRenderer(FloatType.class, this::toStringFloatType);
-        registerRenderer(CharacterType.class, this::toStringCharacterType);
+        // Через toStringType, а не прямо в toStringIntType и соседей: только он дописывает const
+        registerRenderer(IntType.class, this::toStringType);
+        registerRenderer(FloatType.class, this::toStringType);
+        registerRenderer(CharacterType.class, this::toStringType);
         registerRenderer(PointerType.class, this::toStringType);
         registerRenderer(ReferenceType.class, this::toStringType);
         registerRenderer(DictionaryType.class, this::toStringType);

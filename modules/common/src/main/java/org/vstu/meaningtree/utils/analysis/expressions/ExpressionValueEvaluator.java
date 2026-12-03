@@ -96,8 +96,8 @@ public class ExpressionValueEvaluator {
      * <p>
      * Поля не отмечаются: их меняют методы класса через {@code this.x} и {@code self.x}, а
      * {@link MutationScanner} узнаёт переменную только по имени. Поле узнаётся по месту в теле
-     * класса, а не по узлу {@link FieldDeclaration}: Java-парсер строит его и для локальной
-     * переменной с модификаторами ({@code final int x}).
+     * класса: Python заводит поля и вне его, через {@code self.x}, а дерево, собранное не
+     * разбором, может держать {@link FieldDeclaration} где угодно.
      */
     private void markEffectivelyConstantVariables() {
         for (NodeInfo info : tree) {

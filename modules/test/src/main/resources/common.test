@@ -828,6 +828,16 @@ group: SimpleStatements
         c++:
             int a = 456;
 
+    case: ConstantVariable
+        java:
+            final int a = 4;
+            final double ratio = 0.5;
+
+        c++:
+            const int a = 4;
+            const double ratio = 0.5;
+
+
     case: VariableDeclarationWithoutValue
         main python:
             a: int
@@ -2722,6 +2732,22 @@ group: Functions
 
 
 group: StructuresOOP
+    case: ClassWithConstantFields
+        java:
+            class A {
+                public static final int LIMIT = 10;
+                public final int k = 32;
+            }
+
+        c++:
+            class A
+            {
+                public:
+                    static const int LIMIT = 10;
+                    const int k = 32;
+            };
+
+
     case: ClassDefinitionWithOnlyFields
         python:
             class A:

@@ -1538,7 +1538,8 @@ public class JavaViewer extends LanguageViewer {
         StringBuilder builder = new StringBuilder();
         for (Annotation annotation : annotations) {
             builder.append(toString(annotation));
-            builder.append("\n");
+            // Первую строку объявления отступает вызывающий, следующие — только здесь
+            builder.append("\n").append(indent(""));
         }
         return builder.toString();
     }

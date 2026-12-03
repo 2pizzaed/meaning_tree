@@ -596,7 +596,9 @@ public class SimpleTypeInferrer {
             for (Expression target : chainedAssignmentStatement.getTargets()) {
                 if (target instanceof SimpleIdentifier identifier) {
                     Type currentType = scope.getVariableType(identifier);
-                    scope.changeVariableType(identifier, currentType == null
+                    // Неизвестный тип в таблице уточняется значением, как в upgradeVariableType;
+                    // иначе chooseGeneralType дал бы UnknownType, поглотив известный тип
+                    scope.changeVariableType(identifier, !isKnown(currentType)
                             ? valueType
                             : chooseGeneralType(currentType, valueType));
                 }
@@ -617,6 +619,13 @@ public class SimpleTypeInferrer {
                 }
                 else if (node instanceof Expression expression) {
                     inference(expression, scope);
+                }
+                // Объявления наследуют Node, а не Statement, и без этой ветки пропускались:
+                // у их деклараторов не заполнялся realType. Вызов идёт через общую
+                // диспетчеризацию по Node, а не по Declaration: у неё есть путь и для
+                // объявлений с эффектом присваивания
+                else if (node instanceof Declaration) {
+                    inference(node, scope);
                 }
             }
         });
@@ -694,6 +703,10 @@ public class SimpleTypeInferrer {
             inference(variableDeclarator, scope);
 
             var varType = scope.getVariableType(variableDeclarator.getIdentifier());
+            // Запись с UnknownType в таблице блокирует вывод по инициализатору намеренно: так
+            // объявление с явным `auto` / `var` остаётся таким при переводе, а не получает тип
+            // инициализатора (на этом стоят конверсионные случаи `auto a = 456`, `var g = ...`).
+            // Тип инициализатора при этом вычисляется и пишется в realType декларатора выше
             if (varType != null) {
                 types.add(varType);
             }
@@ -815,6 +828,10 @@ public class SimpleTypeInferrer {
 
             if (body != null) {
                 inference(body, scope);
+            }
+            else if (hasBodyStatement.getBody() != null) {
+                // Одиночный оператор вместо блока: своей области у него нет, выводим в текущей
+                inference(hasBodyStatement.getBody(), scope);
             }
         });
     }

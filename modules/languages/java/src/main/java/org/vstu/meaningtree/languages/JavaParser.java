@@ -176,7 +176,7 @@ public class JavaParser extends LanguageParser {
             throw new UnsupportedParsingException(String.format("Given code has syntax errors: %s", errors));
         }
 
-        Node node = parseTSNode(rootNode);
+        Node node = parseRoot(rootNode);
         if (isExpressionMode() && !(node instanceof Expression)
                 && !(node instanceof ExpressionStatement)
                 && !(node instanceof AssignmentStatement)) {
@@ -234,7 +234,7 @@ public class JavaParser extends LanguageParser {
     @Override
     public MeaningTree getMeaningTree(TSNode node, String code) {
         setCode(code);
-        return new MeaningTree(parseTSNode(node));
+        return new MeaningTree(parseRoot(node));
     }
 
     private Node fromEnhancedForStatementTSNode(TSNode node) {

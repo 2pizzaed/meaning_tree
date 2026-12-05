@@ -198,7 +198,7 @@ public class PythonParser extends LanguageParser {
         if (!errors.isEmpty() && !getConfigParameter("skipErrors").asBoolean()) {
             throw new UnsupportedParsingException(String.format("Given code has syntax errors: %s", errors));
         }
-        return new MeaningTree(parseTSNode(rootNode));
+        return new MeaningTree(parseRoot(rootNode));
     }
 
     private Node fromPatternList(TSNode node) {
@@ -212,7 +212,7 @@ public class PythonParser extends LanguageParser {
     @Override
     public MeaningTree getMeaningTree(TSNode node, String code) {
         setCode(code);
-        return new MeaningTree(parseTSNode(node));
+        return new MeaningTree(parseRoot(node));
     }
 
     private Node fromAssertTSNode(TSNode node) {

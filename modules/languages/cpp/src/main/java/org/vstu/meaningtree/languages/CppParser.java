@@ -335,7 +335,7 @@ public class CppParser extends LanguageParser {
 
         usesDefaultNamespace = lookupDefaultNamespace(rootNode);
 
-        Node node = parseTSNode(rootNode);
+        Node node = parseRoot(rootNode);
         if (node instanceof AssignmentExpression expr) {
             node = expr.toStatement();
         }
@@ -357,7 +357,7 @@ public class CppParser extends LanguageParser {
     public MeaningTree getMeaningTree(TSNode node, String code) {
         setCode(code);
         usesDefaultNamespace = lookupDefaultNamespace(node);
-        return new MeaningTree(parseTSNode(node));
+        return new MeaningTree(parseRoot(node));
     }
 
     @Override

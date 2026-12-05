@@ -24,6 +24,7 @@ import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -272,6 +273,18 @@ abstract public class LanguageParser extends TranslatorComponent {
     }
 
     /**
+     * Разбирает корень фрагмента: сначала фаза {@link HookPhase#BEFORE_TREE_PARSE}, затем сам
+     * разбор. Все точки входа языка ({@code getMeaningTree}) разбирают корень только через этот
+     * метод, иначе на части входов предварительные обходы не выполнятся.
+     */
+    protected final Node parseRoot(TSNode root) {
+        if (root.isNull()) {
+            return null;
+        }
+        return parseTSNode(hooks.run(HookPhase.BEFORE_TREE_PARSE, root, root));
+    }
+
+    /**
      * Единственная точка диспетчеризации разбора — через неё проходит каждый узел tree-sitter.
      * Поэтому именно здесь ведётся стек кадров ({@link TranslatorContext#callFrames()}):
      * {@code try/finally} гарантирует, что контекст не протечёт при исключении.
@@ -369,6 +382,16 @@ abstract public class LanguageParser extends TranslatorComponent {
         return hooks.observe(HookPhase.AFTER_NODE_PARSE, nodeType,
                 (node, value, context) -> context.source(TSNode.class)
                         .ifPresent(tsNode -> hookAction.accept(tsNode, node)));
+    }
+
+    /**
+     * Сахар над {@link HookPhase#BEFORE_TREE_PARSE} для предварительного обхода: просмотреть
+     * дерево tree-sitter всего фрагмента до разбора. Результат обход сохраняет сам, обычно в
+     * поле парсера, которое сбрасывается в {@link #resetParserState()}.
+     */
+    public final HookHandle registerPreParseScan(Consumer<TSNode> scan) {
+        Objects.requireNonNull(scan, "scan must not be null");
+        return hooks.observe(HookPhase.BEFORE_TREE_PARSE, (root, value, context) -> scan.accept(root));
     }
 
     /**

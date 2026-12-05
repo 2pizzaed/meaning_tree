@@ -98,6 +98,7 @@ public class CppParser extends LanguageParser {
     public CppParser(LanguageTranslator translator) {
         super(translator, new TreeSitterCpp());
         configureTsNodeHandlers();
+        registerPreParseScan(root -> usesDefaultNamespace = lookupDefaultNamespace(root));
         registerCStringInference();
     }
 
@@ -222,7 +223,8 @@ public class CppParser extends LanguageParser {
      * Ищет {@code using namespace std;} по всему дереву до разбора, а не по ходу него: директива
      * внутри функции стоит выше своих типов, но при разборе поддерева ({@code getMeaningTree(TSNode,
      * String)}) в дерево вообще может не попасть. Предварительный обход снимает зависимость от
-     * порядка целиком.
+     * порядка целиком. Запускается в фазе {@link HookPhase#BEFORE_TREE_PARSE} на каждом входе
+     * разбора.
      */
     private boolean lookupDefaultNamespace(TSNode node) {
         if (node.getType().equals("using_declaration")) {
@@ -333,8 +335,6 @@ public class CppParser extends LanguageParser {
             throw new UnsupportedParsingException(String.format("Given code has syntax errors: %s", errors));
         }
 
-        usesDefaultNamespace = lookupDefaultNamespace(rootNode);
-
         Node node = parseRoot(rootNode);
         if (node instanceof AssignmentExpression expr) {
             node = expr.toStatement();
@@ -356,7 +356,6 @@ public class CppParser extends LanguageParser {
     @Override
     public MeaningTree getMeaningTree(TSNode node, String code) {
         setCode(code);
-        usesDefaultNamespace = lookupDefaultNamespace(node);
         return new MeaningTree(parseRoot(node));
     }
 

@@ -1152,6 +1152,43 @@ group: StructuresOOP
                         return 1
 
 
+    case: ClassCallCreatesObject
+        main python:
+            def origin() -> Point:
+                return Point(0)
+
+
+            class Point:
+                x: int = 0
+
+                def __init__(self, start: int):
+                    self.x = start
+
+                def moved(self, dx: int) -> Point:
+                    return Point(self.x + dx)
+            p = Point(1)
+            Point(2).moved(1)
+
+        java:
+            public static Point origin() {
+                return new Point(0);
+            }
+
+            class Point {
+                public int x = 0;
+
+                public Point(int start) {
+                    this.x = start;
+                }
+
+                public Point moved(int dx) {
+                    return new Point(this.x + dx);
+                }
+            }
+            Point p = new Point(1);
+            new Point(2).moved(1);
+
+
 
 group: Generators
     case: GeneratorRoundTrip

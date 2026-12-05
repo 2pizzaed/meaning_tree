@@ -23,6 +23,7 @@ import org.vstu.meaningtree.nodes.expressions.bitwise.*;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
+import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.expressions.comparison.*;
 import org.vstu.meaningtree.nodes.expressions.comprehensions.Comprehension;
 import org.vstu.meaningtree.nodes.expressions.comprehensions.ContainerBasedComprehension;
@@ -88,10 +89,25 @@ public class PythonParser extends LanguageParser {
     public PythonParser(LanguageTranslator translator) {
         super(translator, new TreeSitterPython());
         configureTsNodeHandlers();
+        registerPreParseScan(root ->
+                constructibleClasses = PythonClassScanner.constructibleClasses(root, getCode()));
         hooks.intercept(HookPhase.AFTER_TREE_PARSE, HookOrder.EARLY, (tree, value, context) -> {
             PythonMatchBreakLabeler.label(value);
             return value;
         });
+    }
+
+    /**
+     * Классы фрагмента, вызов которых по простому имени создаёт объект: имя → объявлен ли класс
+     * через {@code @dataclass}. Заполняется до разбора ({@link PythonClassScanner}), поэтому не
+     * зависит от порядка объявлений; состояние одного разбора.
+     */
+    private Map<String, Boolean> constructibleClasses = Map.of();
+
+    @Override
+    public void resetParserState() {
+        super.resetParserState();
+        constructibleClasses = Map.of();
     }
 
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
@@ -498,6 +514,14 @@ public class PythonParser extends LanguageParser {
             return new CastTypeExpression(assumedType.get(), exprs.getFirst());
         }
 
+        // Вызов класса — создание объекта. Вызов в декораторе остаётся вызовом: из него строится аннотация
+        if (name instanceof SimpleIdentifier className && !node.getParent().getType().equals("decorator")) {
+            Boolean dataclass = constructibleClasses.get(className.getName());
+            if (dataclass != null) {
+                return new ObjectNewExpression(dataclass ? new Structure(className) : new Class(className), exprs);
+            }
+        }
+
         if (name instanceof ScopedIdentifier scoped && scoped.getScopeResolution().size() > 1) {
             List<SimpleIdentifier> object = scoped.getScopeResolution()
                     .subList(0, scoped.getScopeResolution().size() - 1);
@@ -664,17 +688,7 @@ public class PythonParser extends LanguageParser {
      * перечисления, поэтому такой класс разбирается в {@link EnumDeclaration}.
      */
     private boolean isEnumClass(TSNode node) {
-        TSNode superclasses = node.getChildByFieldName("superclasses");
-        if (superclasses.isNull()) {
-            return false;
-        }
-        for (int i = 0; i < getNamedChildCountWithoutExtras(superclasses); i++) {
-            String superclass = getCodePiece(getNamedChildWithoutExtras(superclasses, i));
-            if (superclass.equals("Enum") || superclass.equals("enum.Enum")) {
-                return true;
-            }
-        }
-        return false;
+        return PythonClassScanner.isEnumClass(node, getCode());
     }
 
     /**

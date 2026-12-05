@@ -28,8 +28,11 @@ import java.util.*;
  * если этот предок присутствует в том же фрагменте кода. Если предок вне фрагмента или сигнатура
  * не совпала, поле остаётся {@code null} — это штатное состояние.</p>
  *
- * <p>Конструкторы, деструкторы и статические методы в связывание не включаются: у них нет
- * содержательного понятия переопределения в терминах MeaningTree.</p>
+ * <p>Конструкторы и статические методы в связывание не включаются: у них нет содержательного
+ * понятия переопределения в терминах MeaningTree. Деструктор связывается с деструктором
+ * ближайшего предка, у которого он есть, хотя имена у них разные ({@code ~B} и {@code ~A}): в C++
+ * деструктор потомка переопределяет виртуальный деструктор базы, и через эту связь
+ * {@link MethodDeclaration#isVirtual()} узнаёт, что {@code ~B()} виртуален без {@code virtual}.</p>
  */
 public final class OverrideResolver {
     private final MeaningTree meaningTree;
@@ -44,14 +47,23 @@ public final class OverrideResolver {
     public void resolve() {
         Map<UserType, ClassDefinition> classesInFragment = findClassDefinitionsByType();
         for (ClassDefinition classDefinition : classesInFragment.values()) {
+            // Присваивается всегда, в том числе пустым списком: если после правки дерева
+            // совпадения больше нет, старая связь обязана исчезнуть, а не пережить проход.
             for (MethodDeclaration method : findResolvableMethods(classDefinition)) {
-                // Присваивается всегда, в том числе пустым списком: если после правки дерева
-                // совпадения больше нет, старая связь обязана исчезнуть, а не пережить проход.
-                method.setOverriddenFrom(findOverriddenAncestorMethods(
-                        classDefinition, method, classesInFragment
-                ));
+                method.setOverriddenFrom(findInNearestAncestors(classDefinition, classesInFragment,
+                        ancestor -> findMatchingMethods(ancestor, method)));
+            }
+            for (MethodDeclaration destructor : findDestructors(classDefinition)) {
+                destructor.setOverriddenFrom(findInNearestAncestors(classDefinition, classesInFragment,
+                        this::findDestructors));
             }
         }
+    }
+
+    private List<MethodDeclaration> findDestructors(ClassDefinition classDefinition) {
+        return findDeclaredMethods(classDefinition).stream()
+                .filter(ObjectDestructorDeclaration.class::isInstance)
+                .toList();
     }
 
     private Map<UserType, ClassDefinition> findClassDefinitionsByType() {
@@ -65,6 +77,12 @@ public final class OverrideResolver {
     }
 
     private List<MethodDeclaration> findResolvableMethods(ClassDefinition classDefinition) {
+        return findDeclaredMethods(classDefinition).stream()
+                .filter(this::isResolvable)
+                .toList();
+    }
+
+    private static List<MethodDeclaration> findDeclaredMethods(ClassDefinition classDefinition) {
         return classDefinition.getAllNodes().stream()
                 .map(node -> switch (node) {
                     case MethodDeclaration declaration -> declaration;
@@ -72,7 +90,6 @@ public final class OverrideResolver {
                     default -> null;
                 })
                 .filter(Objects::nonNull)
-                .filter(this::isResolvable)
                 .toList();
     }
 
@@ -91,7 +108,8 @@ public final class OverrideResolver {
     }
 
     /**
-     * Методы предков, которые этот метод переопределяет.
+     * Методы ближайших предков, которые переопределяет метод класса {@code owner}; какие методы
+     * предка подходят, решает {@code matches}.
      * <p>
      * Обход идёт по уровням иерархии, а не общей очередью: выигрывает ближайший предок, но если
      * на одном расстоянии сигнатуру объявляют несколько предков — метод реализует одинаковую
@@ -101,9 +119,10 @@ public final class OverrideResolver {
      *
      * @return пустой список, если совпадений нет
      */
-    private List<MethodDeclaration> findOverriddenAncestorMethods(ClassDefinition owner,
-                                                                  MethodDeclaration method,
-                                                                  Map<UserType, ClassDefinition> classesInFragment) {
+    private List<MethodDeclaration> findInNearestAncestors(
+            ClassDefinition owner,
+            Map<UserType, ClassDefinition> classesInFragment,
+            java.util.function.Function<ClassDefinition, List<MethodDeclaration>> matches) {
         Set<UserType> visited = new HashSet<>();
         // Класс не может быть предком самому себе — в корректном дереве такого не бывает, но
         // цикл в иерархии (испорченный/некорректно построенный AST) не должен заставить обход
@@ -112,18 +131,18 @@ public final class OverrideResolver {
         List<UserType> level = nextLevel(owner.getDeclaration().getParents(), visited);
 
         while (!level.isEmpty()) {
-            List<MethodDeclaration> matches = new ArrayList<>();
+            List<MethodDeclaration> found = new ArrayList<>();
             List<Type> nextParents = new ArrayList<>();
             for (UserType ancestorType : level) {
                 ClassDefinition ancestor = resolveClassDefinition(ancestorType, classesInFragment);
                 if (ancestor == null) {
                     continue;
                 }
-                matches.addAll(findMatchingMethods(ancestor, method));
+                found.addAll(matches.apply(ancestor));
                 nextParents.addAll(ancestor.getDeclaration().getParents());
             }
-            if (!matches.isEmpty()) {
-                return matches;
+            if (!found.isEmpty()) {
+                return found;
             }
             level = nextLevel(nextParents, visited);
         }

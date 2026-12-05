@@ -9,6 +9,7 @@ import org.vstu.meaningtree.languages.JavaTranslator;
 import org.vstu.meaningtree.languages.LanguageTranslator;
 import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.declarations.ObjectDestructorDeclaration;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.serializers.json.JsonDeserializer;
 import org.vstu.meaningtree.serializers.json.JsonSerializer;
@@ -91,6 +92,40 @@ class InheritanceModifierTests {
         assertTrue(methods.get("C.f").isVirtual());
         assertFalse(methods.get("B.g").isVirtual());
         assertTrue(methods.get("B.g").isOverride(), "сокрытие связано с методом базы, но не виртуально");
+    }
+
+    /**
+     * Деструктор потомка переопределяет деструктор ближайшего предка, у которого он есть, и
+     * виртуален, если тот виртуален: {@code ~C()} — через {@code B} без своего деструктора.
+     * Невиртуальный деструктор базы связь даёт, а виртуальности — нет.
+     */
+    @Test
+    void cppDestructorVirtualityFollowsTheBase() {
+        MeaningTree tree = new CppTranslator(CONFIG).getMeaningTree("""
+                class A { public: virtual ~A() {} };
+                class B : public A { };
+                class C : public B { public: ~C() {} };
+                class D { public: ~D() {} };
+                class E : public D { public: ~E() {} };
+                """);
+
+        MethodDeclaration c = destructorOf(tree, "C");
+        assertTrue(c.isVirtual());
+        assertSame(destructorOf(tree, "A"), c.getOverriddenFromSingle());
+        MethodDeclaration e = destructorOf(tree, "E");
+        assertFalse(e.isVirtual());
+        assertSame(destructorOf(tree, "D"), e.getOverriddenFromSingle());
+        assertFalse(destructorOf(tree, "A").isOverride());
+    }
+
+    private static MethodDeclaration destructorOf(MeaningTree tree, String owner) {
+        for (var info : tree) {
+            if (info.node() instanceof ObjectDestructorDeclaration destructor
+                    && destructor.getOwner().getName().toString().equals(owner)) {
+                return destructor;
+            }
+        }
+        throw new AssertionError("нет деструктора " + owner);
     }
 
     @Test

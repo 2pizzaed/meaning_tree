@@ -10,6 +10,7 @@ import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
@@ -468,6 +469,54 @@ class OverloadCallResolverTests {
                 """);
 
         assertNull(methodCallsNamed(tree, "f").getFirst().getResolvedDeclaration());
+    }
+
+    /** В Python {@code __init__} наследуется: и у создания объекта, и у {@code super().__init__}. */
+    @Test
+    void pythonConstructorIsInherited() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                class A:
+                    def __init__(self, x):
+                        self.x = x
+                class B(A):
+                    pass
+                class C(B):
+                    def __init__(self, x):
+                        super().__init__(x)
+                b = B(1)
+                """);
+
+        List<Callable> calls = constructorCalls(tree);
+        assertEquals(2, calls.size());
+        for (Callable call : calls) {
+            assertEquals("A", ownerName(resolved(call)));
+        }
+    }
+
+    /** В Java конструктор не наследуется: конструктор предка кандидатом не становится. */
+    @Test
+    void javaConstructorIsNotInherited() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A { A(int x) {} }
+                class B extends A { B() { super(1); } }
+                class Main {
+                    static void use() { new B(); }
+                }
+                """);
+
+        Callable creation = constructorCalls(tree).stream()
+                .filter(ObjectNewExpression.class::isInstance).findFirst().orElseThrow();
+        assertEquals("B", ownerName(resolved(creation)));
+    }
+
+    private static List<Callable> constructorCalls(MeaningTree tree) {
+        List<Callable> calls = new ArrayList<>();
+        for (NodeInfo info : tree) {
+            if (info.node() instanceof ObjectNewExpression || info.node() instanceof ConstructorCall) {
+                calls.add((Callable) info.node());
+            }
+        }
+        return calls;
     }
 
     private static String ownerName(FunctionDeclaration declaration) {

@@ -335,15 +335,35 @@ public final class OverloadCallResolver {
         return result;
     }
 
-    /** Конструкторы владельца; наследование сюда не входит — конструктор не наследуется. */
+    /**
+     * Конструкторы владельца. Если язык наследует конструкторы
+     * ({@link OverloadSemantics#constructorsInherited()}) и своих у класса нет, — конструкторы
+     * ближайшего уровня предков, где они есть.
+     */
     @NotNull
     private List<FunctionDeclaration> constructorsOf(@Nullable Type owner) {
         if (!(owner instanceof UserType userType)) {
             return List.of();
         }
-        return scope.findMembers(userType).stream()
-                .filter(ObjectConstructorDeclaration.class::isInstance)
-                .toList();
+        Set<Identifier> visited = new HashSet<>();
+        List<UserType> level = List.of(userType);
+        while (!level.isEmpty()) {
+            List<FunctionDeclaration> result = new ArrayList<>();
+            List<UserType> next = new ArrayList<>();
+            for (UserType type : level) {
+                if (visited.add(type.getQualifiedName())) {
+                    scope.findMembers(type).stream()
+                            .filter(ObjectConstructorDeclaration.class::isInstance)
+                            .forEach(result::add);
+                    next.addAll(scope.typeHierarchy().directParents(type));
+                }
+            }
+            if (!result.isEmpty() || !semantics.constructorsInherited()) {
+                return result;
+            }
+            level = next;
+        }
+        return List.of();
     }
 
     private void indexCallables() {

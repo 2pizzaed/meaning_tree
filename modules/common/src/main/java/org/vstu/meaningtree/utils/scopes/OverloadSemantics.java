@@ -56,6 +56,15 @@ public interface OverloadSemantics {
     }
 
     /**
+     * Наследуются ли конструкторы. В Java и C++ нет: у класса свои конструкторы, а
+     * {@code using A::A;} разбор не поддерживает. В Python {@code __init__} — обычный атрибут:
+     * {@code B(1)} без своего {@code __init__} вызывает {@code __init__} ближайшего предка.
+     */
+    default boolean constructorsInherited() {
+        return false;
+    }
+
+    /**
      * Сигнатура в том виде, в каком язык различает по ней перегрузки.
      * <p>
      * Возвращаемый тип по умолчанию не входит: ни Java, ни C++, ни Python не позволяют
@@ -182,6 +191,11 @@ public interface OverloadSemantics {
 
             @Override
             public boolean memberNameHidesInherited() {
+                return true;
+            }
+
+            @Override
+            public boolean constructorsInherited() {
                 return true;
             }
         };

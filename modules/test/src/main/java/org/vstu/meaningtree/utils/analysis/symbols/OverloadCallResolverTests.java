@@ -421,6 +421,55 @@ class OverloadCallResolverTests {
         assertEquals("B", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
     }
 
+    /** В C++ поиск имени останавливается в {@code B}: {@code 1.5} преобразуется в {@code int}. */
+    @Test
+    void cppMemberHidesSameNamedBaseOverloads() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct A { int f(double x) { return 1; } };
+                struct B : A { int f(int x) { return 2; } };
+                int main() {
+                    B* b = new B();
+                    return b->f(1.5);
+                }
+                """);
+
+        assertEquals("B", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
+    }
+
+    /** В Java перегрузка предка остаётся кандидатом и выигрывает по типу аргумента. */
+    @Test
+    void javaKeepsBaseOverloadsVisible() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A { int f(double x) { return 1; } }
+                class B extends A { int f(int x) { return 2; } }
+                class Main {
+                    static void use(B b) { b.f(1.5); }
+                }
+                """);
+
+        assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
+    }
+
+    /**
+     * Python ищет атрибут до первого класса, где он есть: {@code b.f()} находит {@code B.f} и
+     * падает на числе аргументов, метод предка не вызывается. Связи быть не должно.
+     */
+    @Test
+    void pythonAttributeLookupStopsAtTheNearestClass() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                class B(A):
+                    def f(self, x):
+                        return 2
+                def use(b: B):
+                    return b.f()
+                """);
+
+        assertNull(methodCallsNamed(tree, "f").getFirst().getResolvedDeclaration());
+    }
+
     private static String ownerName(FunctionDeclaration declaration) {
         return ((MethodDeclaration) declaration).getOwner().getName().toString();
     }

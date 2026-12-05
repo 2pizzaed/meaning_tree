@@ -42,6 +42,20 @@ public interface OverloadSemantics {
     boolean allowsOverloading();
 
     /**
+     * Скрывает ли член класса одноимённые члены предков при вызове по имени.
+     * <p>
+     * В Java перегрузки предка остаются кандидатами рядом с методами потомка, исключается только
+     * переопределённый метод. В C++ поиск имени останавливается на первом классе, где имя
+     * объявлено: {@code B::f(int)} скрывает {@code A::f(double)}, и {@code b->f(1.5)} вызывает
+     * {@code B::f}. В Python атрибут ищется по цепочке классов, и вызывается первый найденный.
+     *
+     * @return {@code true}, если кандидаты берутся только из ближайшего класса, где имя есть
+     */
+    default boolean memberNameHidesInherited() {
+        return false;
+    }
+
+    /**
      * Сигнатура в том виде, в каком язык различает по ней перегрузки.
      * <p>
      * Возвращаемый тип по умолчанию не входит: ни Java, ни C++, ни Python не позволяют
@@ -138,13 +152,38 @@ public interface OverloadSemantics {
                 && left instanceof CharacterType == right instanceof CharacterType;
     }
 
-    /** Перегрузка по сигнатуре: Java, C++. */
+    /** Перегрузка по сигнатуре, перегрузки предков видны: Java. */
     static OverloadSemantics bySignature() {
         return () -> true;
     }
 
-    /** Затенение вместо перегрузки: Python. */
+    /** Перегрузка по сигнатуре, член потомка скрывает одноимённые члены предков: C++. */
+    static OverloadSemantics bySignatureHidingInherited() {
+        return new OverloadSemantics() {
+            @Override
+            public boolean allowsOverloading() {
+                return true;
+            }
+
+            @Override
+            public boolean memberNameHidesInherited() {
+                return true;
+            }
+        };
+    }
+
+    /** Затенение вместо перегрузки, атрибут ищется до первого класса, где он есть: Python. */
     static OverloadSemantics shadowing() {
-        return () -> false;
+        return new OverloadSemantics() {
+            @Override
+            public boolean allowsOverloading() {
+                return false;
+            }
+
+            @Override
+            public boolean memberNameHidesInherited() {
+                return true;
+            }
+        };
     }
 }

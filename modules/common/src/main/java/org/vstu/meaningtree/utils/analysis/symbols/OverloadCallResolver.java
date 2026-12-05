@@ -293,6 +293,10 @@ public final class OverloadCallResolver {
      * потомка ({@link MethodDeclaration#getOverriddenFrom()}), кандидатом не становится: по этому
      * имени и сигнатуре у объекта есть только переопределение. Останься оба, у {@code b.f()}
      * было бы два равных кандидата, и вызов остался бы несвязанным.
+     * <p>
+     * Если язык скрывает одноимённые члены предков
+     * ({@link OverloadSemantics#memberNameHidesInherited()}), обход останавливается на первом
+     * уровне, где имя нашлось.
      */
     @NotNull
     private List<FunctionDeclaration> membersOf(@Nullable Type owner, @Nullable SimpleIdentifier name) {
@@ -306,11 +310,13 @@ public final class OverloadCallResolver {
         List<UserType> level = List.of(userType);
         while (!level.isEmpty()) {
             List<UserType> next = new ArrayList<>();
+            boolean found = false;
             for (UserType type : level) {
                 if (!visited.add(type.getQualifiedName())) {
                     continue;
                 }
                 for (FunctionDeclaration member : scope.findMembers(type, name)) {
+                    found = true;
                     if (!overridden.contains(member)) {
                         result.add(member);
                     }
@@ -320,6 +326,9 @@ public final class OverloadCallResolver {
                     }
                 }
                 next.addAll(scope.typeHierarchy().directParents(type));
+            }
+            if (found && semantics.memberNameHidesInherited()) {
+                break;
             }
             level = next;
         }

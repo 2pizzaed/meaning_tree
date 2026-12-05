@@ -84,6 +84,7 @@ import org.vstu.meaningtree.utils.analysis.types.CppTypeConversionSemantics;
 import org.vstu.meaningtree.utils.hooks.HookOrder;
 import org.vstu.meaningtree.utils.hooks.HookPhase;
 import org.vstu.meaningtree.utils.scopes.AllocationResult;
+import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -128,6 +129,7 @@ public class CppParser extends LanguageParser {
             List.of("class_specifier", "struct_specifier", "enum_specifier", "union_specifier");
 
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
+            .withOverloadSemantics(OverloadSemantics.bySignatureHidingInherited())
             .withTypeConversionSemantics(new CppTypeConversionSemantics())
             .withStandardLibrary(new CppStandardLibrary())
             .withInlineBlockComments(true)
@@ -135,8 +137,9 @@ public class CppParser extends LanguageParser {
 
     /**
      * От умолчаний язык отходит в правилах преобразования примитивных типов, в описании
-     * стандартной библиотеки, в том, что блочный комментарий может стоять посреди строки, и в
-     * том, что {@code new T()} даёт указатель.
+     * стандартной библиотеки, в том, что блочный комментарий может стоять посреди строки, в
+     * том, что {@code new T()} даёт указатель, и в том, что член потомка скрывает одноимённые
+     * члены предков ({@code using A::f;}, который это снимает, разбор не поддерживает).
      */
     @Override
     protected LanguageBehavior languageBehavior() {

@@ -9,7 +9,9 @@ import org.vstu.meaningtree.languages.LanguageTranslator;
 import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
+import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
+import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.types.ObjectType;
@@ -373,6 +375,58 @@ class OverloadCallResolverTests {
 
     private static Type parameterType(FunctionDeclaration declaration) {
         return declaration.getArguments().getFirst().getType();
+    }
+
+    /**
+     * Переопределённый метод предка — не второй кандидат: у объекта по этой сигнатуре есть
+     * только переопределение. Через промежуточный класс без своего метода связь тоже проходит.
+     */
+    @Test
+    void overridingMethodReplacesTheOverriddenOne() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A { int f() { return 1; } int g() { return 1; } }
+                class B extends A { int f() { return 2; } }
+                class C extends B { }
+                class D extends B { int f() { return 4; } }
+                class Main {
+                    static void use(B b, C c, D d) {
+                        b.f();
+                        c.f();
+                        d.f();
+                        b.g();
+                    }
+                }
+                """);
+
+        List<Callable> f = methodCallsNamed(tree, "f");
+        assertEquals("B", ownerName(resolved(f.get(0))));
+        assertEquals("B", ownerName(resolved(f.get(1))));
+        assertEquals("D", ownerName(resolved(f.get(2))));
+        assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "g").getFirst())));
+    }
+
+    @Test
+    void overridingPythonMethodReplacesTheOverriddenOne() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                class B(A):
+                    def f(self):
+                        return 2
+                def use(b: B):
+                    return b.f()
+                """);
+
+        assertEquals("B", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
+    }
+
+    private static String ownerName(FunctionDeclaration declaration) {
+        return ((MethodDeclaration) declaration).getOwner().getName().toString();
+    }
+
+    private static List<Callable> methodCallsNamed(MeaningTree tree, String name) {
+        return callsNamed(tree, name).stream().filter(MethodCall.class::isInstance).toList();
     }
 
     @Test

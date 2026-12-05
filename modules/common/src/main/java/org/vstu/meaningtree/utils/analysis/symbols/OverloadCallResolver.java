@@ -27,6 +27,7 @@ import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.utils.analysis.types.SimpleTypeInferrer;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionKind;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
+import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
@@ -285,16 +286,42 @@ public final class OverloadCallResolver {
         return List.of();
     }
 
-    /** Одноимённые члены типа и его предков: унаследованный метод тоже вызывается по этому имени. */
+    /**
+     * Одноимённые члены типа и его предков: унаследованный метод тоже вызывается по этому имени.
+     * <p>
+     * Предки обходятся по уровням, от ближних к дальним. Метод предка, переопределённый методом
+     * потомка ({@link MethodDeclaration#getOverriddenFrom()}), кандидатом не становится: по этому
+     * имени и сигнатуре у объекта есть только переопределение. Останься оба, у {@code b.f()}
+     * было бы два равных кандидата, и вызов остался бы несвязанным.
+     */
     @NotNull
     private List<FunctionDeclaration> membersOf(@Nullable Type owner, @Nullable SimpleIdentifier name) {
         // Класс без типа-узла и вызов без имени — не повод искать: спрашивать таблицу не о чем.
         if (!(owner instanceof UserType userType) || name == null) {
             return List.of();
         }
-        List<FunctionDeclaration> result = new ArrayList<>(scope.findMembers(userType, name));
-        for (UserType ancestor : scope.ancestors(userType)) {
-            result.addAll(scope.findMembers(ancestor, name));
+        List<FunctionDeclaration> result = new ArrayList<>();
+        Set<FunctionDeclaration> overridden = new HashSet<>();
+        Set<Identifier> visited = new HashSet<>();
+        List<UserType> level = List.of(userType);
+        while (!level.isEmpty()) {
+            List<UserType> next = new ArrayList<>();
+            for (UserType type : level) {
+                if (!visited.add(type.getQualifiedName())) {
+                    continue;
+                }
+                for (FunctionDeclaration member : scope.findMembers(type, name)) {
+                    if (!overridden.contains(member)) {
+                        result.add(member);
+                    }
+                    // И скрытый метод передаёт дальше свои связи: C.f → B.f → A.f
+                    if (member instanceof MethodDeclaration method) {
+                        overridden.addAll(method.getOverriddenFrom());
+                    }
+                }
+                next.addAll(scope.typeHierarchy().directParents(type));
+            }
+            level = next;
         }
         return result;
     }

@@ -29,6 +29,7 @@ import org.vstu.meaningtree.nodes.expressions.comprehensions.Comprehension;
 import org.vstu.meaningtree.nodes.expressions.comprehensions.ContainerBasedComprehension;
 import org.vstu.meaningtree.nodes.expressions.comprehensions.RangeBasedComprehension;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.literals.*;
@@ -105,10 +106,19 @@ public class PythonParser extends LanguageParser {
      */
     private Map<String, Boolean> constructibleClasses = Map.of();
 
+    /**
+     * Аннотации присваиваний атрибуту ({@code self.x: int = x}). Дерево их не хранит: узел
+     * присваивания без типа. Поле с аннотированным типом объявляет {@link #fromRegularClass},
+     * когда объект слева уже распознан как {@code self}. Ключи сравниваются по identity:
+     * присваивания с одинаковым текстом — разные места. Состояние одного разбора.
+     */
+    private final Map<AssignmentStatement, Type> attributeAnnotations = new IdentityHashMap<>();
+
     @Override
     public void resetParserState() {
         super.resetParserState();
         constructibleClasses = Map.of();
+        attributeAnnotations.clear();
     }
 
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
@@ -824,6 +834,7 @@ public class PythonParser extends LanguageParser {
         CompoundStatement body = fromCompoundTSNode(node.getChildByFieldName("body"), true);
 
         Node[] bodyNodes = body.getNodes();
+        Map<SimpleIdentifier, Type> annotatedFields = new LinkedHashMap<>();
         for (int i = 0; i < body.getLength(); i++) {
             Node bodyNode = bodyNodes[i];
             if (bodyNode instanceof VariableDeclaration var) {
@@ -877,15 +888,72 @@ public class PythonParser extends LanguageParser {
                         }
                     }
                 }
-                ctx.substituteNode(body, i, PythonSpecialNodeTransformations.detectInstanceReferences(method));
+                method = PythonSpecialNodeTransformations.detectInstanceReferences(method);
+                collectAnnotatedAttributes(method, annotatedFields);
+                ctx.substituteNode(body, i, method);
             } else {
                 ctx.substituteNode(body, i, bodyNode);
             }
         }
+        declareAnnotatedFields(body, classDecl, annotatedFields);
 
         return isDataclass
                 ? new StructureDefinition(classDecl, body)
                 : new ClassDefinition(classDecl, body);
+    }
+
+    /** Аннотированные присваивания {@code self.x: T = ...} метода экземпляра: имя поля → T, первая аннотация. */
+    private void collectAnnotatedAttributes(MethodDefinition method, Map<SimpleIdentifier, Type> fields) {
+        if (method.getDeclaration().getModifiers().contains(DeclarationModifier.STATIC)) {
+            return;
+        }
+        // Обход дерева идёт не в порядке исходника: порядок полей и «первая аннотация» — по id
+        List<NodeInfo> annotated = new ArrayList<>();
+        for (NodeInfo info : method.getBody()) {
+            if (info.node() instanceof AssignmentStatement assignment
+                    && attributeAnnotations.containsKey(assignment)) {
+                annotated.add(info);
+            }
+        }
+        annotated.sort(Comparator.comparingLong(NodeInfo::id));
+        for (NodeInfo info : annotated) {
+            AssignmentStatement assignment = (AssignmentStatement) info.node();
+            if (assignment.getLValue() instanceof MemberAccess access
+                    && access.getExpression() instanceof SelfReference) {
+                fields.putIfAbsent(access.getMember(), attributeAnnotations.get(assignment));
+            }
+        }
+    }
+
+    /**
+     * Объявляет поля из аннотаций {@code self.x: T} в методах. Поле, объявленное в теле класса,
+     * главнее: его тип не заменяется. Поля без аннотации добавляет позже {@code SymbolResolver},
+     * а найдя объявленное здесь, только уточняет его неизвестный тип.
+     */
+    private void declareAnnotatedFields(CompoundStatement body, ClassDeclaration owner,
+                                        Map<SimpleIdentifier, Type> fields) {
+        int insertion = 0;
+        for (Node node : body.getNodes()) {
+            if (node instanceof FieldDeclaration field) {
+                for (VariableDeclarator declarator : field.getDeclarators()) {
+                    fields.remove(declarator.getIdentifier());
+                }
+            }
+        }
+        Node[] nodes = body.getNodes();
+        while (insertion < nodes.length && nodes[insertion] instanceof FieldDeclaration) {
+            insertion++;
+        }
+        for (Map.Entry<SimpleIdentifier, Type> entry : fields.entrySet()) {
+            FieldDeclaration field = new FieldDeclaration(
+                    (Type) entry.getValue().freshClone(),
+                    List.of(DeclarationModifier.PUBLIC),
+                    new VariableDeclarator((SimpleIdentifier) entry.getKey().freshClone())
+            );
+            field.setParentDeclaration(owner);
+            body.insert(insertion++, field);
+            body.getScope().ifPresent(scope -> scope.registerVariable(field));
+        }
     }
 
     private void extractPropertyAccessor(MethodDeclaration declaration) {
@@ -1600,7 +1668,17 @@ public class PythonParser extends LanguageParser {
             return new VariableDeclaration(declaredType, variableName);
         }
 
-        return new AssignmentStatement(leftExpr, rightExpr, augOp);
+        AssignmentStatement assignment = new AssignmentStatement(leftExpr, rightExpr, augOp);
+        TSNode annotation = node.getChildByFieldName("type");
+        if (leftExpr instanceof MemberAccess && annotation != null && !annotation.isNull()
+                && augOp == AugmentedAssignmentOperator.NONE
+                && parseTSNode(annotation) instanceof Type annotatedType
+                && !(annotatedType instanceof UnknownType)) {
+            // self.x: int = ... — аннотация объявляет поле; само присваивание типа не хранит,
+            // поле с этим типом добавит fromRegularClass, когда станет известно, что слева self
+            attributeAnnotations.put(assignment, annotatedType);
+        }
+        return assignment;
     }
 
     private ChainedAssignmentStatement fromChainedAssignmentStatementTSNode(TSNode node) {

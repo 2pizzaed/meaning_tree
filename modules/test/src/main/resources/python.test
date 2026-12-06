@@ -1188,6 +1188,27 @@ group: StructuresOOP
             Point p = new Point(1);
             new Point(2).moved(1);
 
+    case: AttributeAnnotationInMethodDeclaresField
+        main python:
+            class A:
+                def __init__(self, x, start: int):
+                    self.x: int = x
+                    self.y: float = start
+                    self.z = start
+
+        java:
+            class A {
+                public int x;
+                public float y;
+                public int z;
+
+                public A(Object x, int start) {
+                    this.x = x;
+                    this.y = start;
+                    this.z = start;
+                }
+            }
+
 
 
 group: Generators

@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Declaration;
 import org.vstu.meaningtree.nodes.Node;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.declarations.SeparatedVariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
@@ -120,10 +121,15 @@ public class ScopeTableElement implements Serializable {
 
     /**
      * Параметр функции — переменная области её тела. Уже заведённую в этой области запись
-     * (переприсваивание параметра в Python) не трогает: она точнее.
+     * (переприсваивание параметра в Python) не трогает: она точнее. Исключение — запись без
+     * типа: её оставляет разбор тела, когда ещё не знает аннотации параметра
+     * ({@code self.x = x} при {@code x: int}), и тогда тип из объявления точнее.
      */
     public void registerParameter(@NotNull SimpleIdentifier name, @NotNull Type type) {
-        variables.putIfAbsent(name, detachType(type));
+        Type existing = variables.get(name);
+        if (existing == null || existing instanceof UnknownType) {
+            variables.put(name, detachType(type));
+        }
     }
 
     public void restoreVariable(@NotNull SimpleIdentifier name,

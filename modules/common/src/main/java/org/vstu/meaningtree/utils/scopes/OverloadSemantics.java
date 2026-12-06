@@ -56,6 +56,16 @@ public interface OverloadSemantics {
     }
 
     /**
+     * Видит ли вызов без получателя внутри метода члены охватывающего класса. В Java и C++
+     * {@code f()} в методе — обращение к методу класса, и найденный член скрывает одноимённую
+     * свободную функцию. В Python тело класса из метода не видно: метод вызывается только через
+     * {@code self}, а {@code f()} — всегда функция модуля.
+     */
+    default boolean bareCallSeesClassMembers() {
+        return true;
+    }
+
+    /**
      * Наследуются ли конструкторы. В Java и C++ нет: у класса свои конструкторы, а
      * {@code using A::A;} разбор не поддерживает. В Python {@code __init__} — обычный атрибут:
      * {@code B(1)} без своего {@code __init__} вызывает {@code __init__} ближайшего предка.
@@ -181,6 +191,11 @@ public interface OverloadSemantics {
             @Override
             public boolean constructorsInherited() {
                 return true;
+            }
+
+            @Override
+            public boolean bareCallSeesClassMembers() {
+                return false;
             }
         };
     }

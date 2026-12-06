@@ -702,6 +702,126 @@ class OverloadCallResolverTests {
         assertEquals("B", ownerName(resolved(creation)));
     }
 
+    /** {@code this.f()} и {@code self.f()} ищут метод в охватывающем классе. */
+    @Test
+    void selfReceiverResolvesToEnclosingClassMember() {
+        MeaningTree java = parse(new JavaTranslator(), """
+                class A {
+                    int f() { return 1; }
+                    int g() { return this.f(); }
+                }
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(java, "f").getFirst())));
+
+        MeaningTree cpp = parse(new CppTranslator(), """
+                class A {
+                public:
+                    int f() { return 1; }
+                    int g() { return this->f(); }
+                };
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(cpp, "f").getFirst())));
+
+        MeaningTree python = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                    def g(self):
+                        return self.f()
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(python, "f").getFirst())));
+    }
+
+    /** {@code super.f()} (Java) и {@code super().f()} (Python) вызывают метод предка, а не своё переопределение. */
+    @Test
+    void superReceiverResolvesToAncestorMember() {
+        MeaningTree java = parse(new JavaTranslator(), """
+                class A { int f() { return 1; } }
+                class B extends A {
+                    int f() { return 2; }
+                    int g() { return super.f(); }
+                }
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(java, "f").getFirst())));
+
+        MeaningTree python = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                class B(A):
+                    def f(self):
+                        return 2
+                    def g(self):
+                        return super().f()
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(python, "f").getFirst())));
+    }
+
+    /** Получатель — имя класса: статический метод этого класса. */
+    @Test
+    void classNameReceiverResolvesToStaticMember() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A { static int f(int x) { return x; } }
+                class Main {
+                    static void use() { A.f(1); }
+                }
+                """);
+        assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
+    }
+
+    /** C++ {@code A::f()} в методе потомка — метод названного класса, без диспетчеризации. */
+    @Test
+    void cppQualifiedCallResolvesToNamedClassMember() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct A { virtual int f() { return 1; } };
+                struct B : A {
+                    int f() { return 2; }
+                    int g() { return A::f(); }
+                };
+                """);
+        Callable call = null;
+        for (NodeInfo info : tree) {
+            if (info.node() instanceof FunctionCall candidate && !candidate.hasFunctionName()
+                    && !(candidate instanceof MethodCall)) {
+                call = candidate;
+            }
+        }
+        assertNotNull(call);
+        assertEquals("A", ownerName(resolved(call)));
+    }
+
+    /** В Python тело класса из метода не видно: {@code f()} — функция модуля, а не метод {@code A.f}. */
+    @Test
+    void pythonBareCallInMethodIgnoresClassMembers() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                def f():
+                    return 0
+                class A:
+                    def f(self):
+                        return 1
+                    def g(self):
+                        return f()
+                """);
+        Callable call = callsNamed(tree, "f").stream()
+                .filter(candidate -> !(candidate instanceof MethodCall)).findFirst().orElseThrow();
+        assertFalse(resolved(call) instanceof MethodDeclaration, "вызвана функция модуля");
+    }
+
+    /** В C++ метод класса скрывает одноимённую свободную функцию при вызове без получателя. */
+    @Test
+    void cppClassMemberHidesFreeFunction() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(int x) { return x; }
+                class A {
+                public:
+                    int f(double x) { return 1; }
+                    int g() { return f(1); }
+                };
+                """);
+        Callable call = callsNamed(tree, "f").getFirst();
+        assertEquals("A", ownerName(resolved(call)));
+    }
+
     private static List<Callable> constructorCalls(MeaningTree tree) {
         List<Callable> calls = new ArrayList<>();
         for (NodeInfo info : tree) {

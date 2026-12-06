@@ -11,6 +11,7 @@ import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
 import org.vstu.meaningtree.nodes.declarations.ObjectConstructorDeclaration;
+import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.definitions.components.DefinitionArgument;
@@ -30,7 +31,11 @@ import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionKind;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionSiteKind;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.QualifiedIdentifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
+import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
@@ -296,23 +301,91 @@ public final class OverloadCallResolver {
             return constructorsOf(newExpression.getType());
         }
         if (call instanceof MethodCall methodCall) {
-            return receiverType(methodCall) instanceof UserType receiver
-                    ? membersOf(receiver, methodCall.getFunctionName())
+            Receiver receiver = receiver(info, methodCall.getObject());
+            List<FunctionDeclaration> members = membersOf(receiver.searchFrom(), methodCall.getFunctionName());
+            // Через имя класса вызывается только статический метод: в Java иначе не скомпилируется,
+            // а в Python A.f(obj) передаёт self явно, и аргументы с параметрами разъехались бы.
+            return receiver.className() ? members.stream().filter(OverloadCallResolver::isStatic).toList() : members;
+        }
+        if (call instanceof FunctionCall functionCall
+                && functionCall.getCallableName() instanceof QualifiedIdentifier qualified) {
+            // C++ A::f(): поиск в названном классе. Внутри метода потомка так вызывается и
+            // нестатический метод предка (без диспетчеризации), поэтому статичность не проверяется.
+            return scope.findType(qualified.getScope()).orElse(null) instanceof UserType owner
+                    ? membersOf(List.of(owner), qualified.getMember())
                     : List.of();
         }
         if (call instanceof FunctionCall functionCall && functionCall.hasFunctionName()) {
             SimpleIdentifier name = functionCall.getFunctionName();
-            List<FunctionDeclaration> result = new ArrayList<>();
-            // Вызов без получателя внутри класса — обращение к собственному методу.
+            // Вызов без получателя внутри класса — обращение к собственному методу, и найденный
+            // член скрывает одноимённую свободную функцию. В Python тело класса из метода не
+            // видно: f() там — всегда функция модуля.
             ClassDefinition enclosingClass = nearestParent(info, ClassDefinition.class);
-            if (enclosingClass != null) {
-                result.addAll(membersOf(enclosingClass.getDeclaration().getTypeNode(), name));
+            if (enclosingClass != null && semantics.bareCallSeesClassMembers()) {
+                List<FunctionDeclaration> members =
+                        membersOf(List.of(enclosingClass.getDeclaration().getTypeNode()), name);
+                if (!members.isEmpty()) {
+                    return members;
+                }
             }
-            scope.findVisibleFunctionGroup(name)
-                    .ifPresent(group -> result.addAll(group.declarations()));
-            return result;
+            return scope.findVisibleFunctionGroup(name)
+                    .map(group -> List.copyOf(group.declarations()))
+                    .orElse(List.of());
         }
         return List.of();
+    }
+
+    /**
+     * Где искать метод, вызванный на {@code object}.
+     *
+     * @param searchFrom ближайший уровень классов, с которого начинается поиск члена; пусто,
+     *                   если тип получателя неизвестен
+     * @param className  получатель — само имя класса ({@code A.f()}), а не объект
+     */
+    private record Receiver(List<UserType> searchFrom, boolean className) {
+        static final Receiver UNKNOWN = new Receiver(List.of(), false);
+    }
+
+    /**
+     * {@code this}/{@code self} — объект охватывающего класса; {@code super} (Java) и
+     * {@code super()} (Python) — поиск с прямых предков охватывающего класса; имя класса, не
+     * занятое переменной, — статический вызов; иначе — выведенный тип выражения.
+     */
+    private Receiver receiver(NodeInfo info, Expression object) {
+        if (object instanceof SuperClassReference || isPythonSuperCall(object)) {
+            UserType own = enclosingClassType(info);
+            return own == null ? Receiver.UNKNOWN : new Receiver(List.copyOf(scope.typeHierarchy().directParents(own)), false);
+        }
+        if (object instanceof SelfReference) {
+            UserType own = enclosingClassType(info);
+            return own == null ? Receiver.UNKNOWN : new Receiver(List.of(own), false);
+        }
+        Type type = receiverType(object);
+        if (type instanceof UserType userType) {
+            return new Receiver(List.of(userType), false);
+        }
+        if (type instanceof UnknownType && object instanceof SimpleIdentifier name
+                && scope.findDeclaration(name, VariableDeclaration.class).isEmpty()
+                && scope.findType(name).orElse(null) instanceof UserType classType) {
+            return new Receiver(List.of(classType), true);
+        }
+        return Receiver.UNKNOWN;
+    }
+
+    private static boolean isPythonSuperCall(Expression object) {
+        return object instanceof FunctionCall call && !(call instanceof MethodCall)
+                && call.getCallableName() instanceof SuperClassReference
+                && call.getArguments().isEmpty();
+    }
+
+    @Nullable
+    private static UserType enclosingClassType(NodeInfo info) {
+        ClassDefinition enclosing = nearestParent(info, ClassDefinition.class);
+        return enclosing == null ? null : enclosing.getDeclaration().getTypeNode();
+    }
+
+    private static boolean isStatic(FunctionDeclaration declaration) {
+        return declaration.getModifiers().contains(DeclarationModifier.STATIC);
     }
 
     /**
@@ -328,15 +401,15 @@ public final class OverloadCallResolver {
      * уровне, где имя нашлось.
      */
     @NotNull
-    private List<FunctionDeclaration> membersOf(@Nullable Type owner, @Nullable SimpleIdentifier name) {
+    private List<FunctionDeclaration> membersOf(@NotNull List<UserType> firstLevel, @Nullable SimpleIdentifier name) {
         // Класс без типа-узла и вызов без имени — не повод искать: спрашивать таблицу не о чем.
-        if (!(owner instanceof UserType userType) || name == null) {
+        List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
+        if (level.isEmpty() || name == null) {
             return List.of();
         }
         List<FunctionDeclaration> result = new ArrayList<>();
         Set<FunctionDeclaration> overridden = new HashSet<>();
         Set<Identifier> visited = new HashSet<>();
-        List<UserType> level = List.of(userType);
         while (!level.isEmpty()) {
             List<UserType> next = new ArrayList<>();
             boolean found = false;
@@ -422,9 +495,8 @@ public final class OverloadCallResolver {
                     || !method.getName().equals(methodCall.getFunctionName())) {
                 return false;
             }
-            Type receiverType = receiverType(methodCall);
-            return receiverType instanceof UserType && method.getOwner() != null
-                    && method.getOwner().hasSameName(receiverType);
+            return method.getOwner() != null && receiver(info, methodCall.getObject()).searchFrom().stream()
+                    .anyMatch(owner -> method.getOwner().hasSameName(owner));
         }
         if (call instanceof FunctionCall functionCall) {
             if (!functionCall.hasFunctionName()
@@ -433,6 +505,9 @@ public final class OverloadCallResolver {
             }
             if (!(declaration instanceof MethodDeclaration method)) {
                 return true;
+            }
+            if (!semantics.bareCallSeesClassMembers()) {
+                return false;
             }
             // Вызов без получателя внутри класса — обращение к собственному методу, поэтому
             // кандидатами становятся только методы охватывающего класса.
@@ -449,8 +524,8 @@ public final class OverloadCallResolver {
      * указатель снимается без проверки оператора: C++-парсер записывает {@code p->f()} тем же
      * {@link MethodCall}, что и {@code p.f()}, а у указателя других методов нет.
      */
-    private Type receiverType(MethodCall methodCall) {
-        Type type = infer(methodCall.getObject());
+    private Type receiverType(Expression object) {
+        Type type = infer(object);
         if (type instanceof ReferenceType reference) {
             type = reference.getTargetType();
         }

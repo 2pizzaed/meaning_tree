@@ -25,7 +25,8 @@ import java.util.Optional;
  * целиком: {@code f(long)} и {@code f(double)} для аргумента {@code int} — оба преобразования,
  * и вызов неоднозначен, хотя целое к целому «ближе». Внутри ранга преобразования язык различает
  * только три случая: указатель в {@code bool} хуже прочих, ближний базовый класс лучше дальнего,
- * указатель на базовый класс лучше {@code void*}.
+ * указатель на базовый класс лучше {@code void*}. Внутри точного совпадения ссылка без
+ * {@code const} лучше ссылки с {@code const}.
  */
 public final class CppOverloadSemantics implements OverloadSemantics {
 
@@ -61,10 +62,26 @@ public final class CppOverloadSemantics implements OverloadSemantics {
             return 0;
         }
         int byRank = leftRank.get().compareTo(rightRank.get());
-        if (byRank != 0 || leftRank.get() != Rank.CONVERSION) {
+        if (byRank != 0) {
             return byRank;
         }
-        return compareWithinConversion(source, leftTarget, rightTarget, hierarchy);
+        return switch (leftRank.get()) {
+            case EXACT -> compareReferenceBindings(left, right);
+            case PROMOTION -> 0;
+            case CONVERSION -> compareWithinConversion(source, leftTarget, rightTarget, hierarchy);
+        };
+    }
+
+    /**
+     * [over.ics.rank]/3.2.6: из двух ссылок на один тип лучше та, что без {@code const}.
+     * {@code f(int&)} лучше {@code f(const int&)} для переменной {@code int}; а {@code f(int)}
+     * и {@code f(const int&)} неразличимы, и вызов неоднозначен.
+     */
+    private static int compareReferenceBindings(Type left, Type right) {
+        if (left instanceof ReferenceType leftReference && right instanceof ReferenceType rightReference) {
+            return Boolean.compare(leftReference.getTargetType().isConst(), rightReference.getTargetType().isConst());
+        }
+        return 0;
     }
 
     /**

@@ -20,6 +20,7 @@ import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
+import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -309,6 +310,77 @@ class OverloadCallResolverTests {
         List<Callable> calls = callsNamed(tree, "f");
         assertEquals(64, ((FloatType) resolved(calls.get(0)).getArguments().getFirst().getType()).getBitsize());
         assertEquals(32, ((FloatType) resolved(calls.get(1)).getArguments().getFirst().getType()).getBitsize());
+    }
+
+    /**
+     * C++: {@code int&} для переменной {@code int} — точное совпадение и выигрывает у
+     * {@code f(double)}. Литерал к {@code int&} не привязывается, и для него остаётся
+     * {@code f(double)}.
+     */
+    @Test
+    void cppReferenceParameterBindsToAnObjectOnly() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(int& a) { return 1; }
+                int f(double a) { return 2; }
+                int main() {
+                    int x = 1;
+                    f(x);
+                    f(1);
+                    return 0;
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "f");
+        assertInstanceOf(ReferenceType.class, resolved(calls.get(0)).getArguments().getFirst().getType());
+        assertInstanceOf(FloatType.class, resolved(calls.get(1)).getArguments().getFirst().getType());
+    }
+
+    /** C++: объект-потомок передаётся в параметр-ссылку на базовый класс. */
+    @Test
+    void cppDerivedObjectBindsToReferenceToBase() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                class A {};
+                class B : public A {};
+                int f(A& a) { return 1; }
+                int f(int a) { return 2; }
+                int main() {
+                    B b;
+                    return f(b);
+                }
+                """);
+
+        assertInstanceOf(ReferenceType.class,
+                resolved(callsNamed(tree, "f").getFirst()).getArguments().getFirst().getType());
+    }
+
+    /**
+     * C++: {@code f(int)} и {@code f(const int&)} для {@code int} — оба точные совпадения, вызов
+     * неоднозначен. Из {@code f(int&)} и {@code f(const int&)} для переменной лучше ссылка без
+     * {@code const}, а для константы подходит только {@code f(const int&)}.
+     */
+    @Test
+    void cppComparesReferenceBindingsByConst() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(int a) { return 1; }
+                int f(const int& a) { return 2; }
+                int g(int& a) { return 1; }
+                int g(const int& a) { return 2; }
+                int main() {
+                    int x = 1;
+                    const int c = 2;
+                    f(x);
+                    g(x);
+                    g(c);
+                    return 0;
+                }
+                """);
+
+        assertNull(callsNamed(tree, "f").getFirst().getResolvedDeclaration());
+        List<Callable> calls = callsNamed(tree, "g");
+        ReferenceType forVariable = (ReferenceType) resolved(calls.get(0)).getArguments().getFirst().getType();
+        ReferenceType forConstant = (ReferenceType) resolved(calls.get(1)).getArguments().getFirst().getType();
+        assertFalse(forVariable.getTargetType().isConst());
+        assertTrue(forConstant.getTargetType().isConst());
     }
 
     /** C++: указатель на ближний базовый класс лучше указателя на дальний. */

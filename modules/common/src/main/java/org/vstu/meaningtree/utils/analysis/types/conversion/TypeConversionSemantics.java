@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.types.TypeModifier;
+import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Optional;
@@ -54,6 +55,26 @@ public interface TypeConversionSemantics {
     @NotNull
     default ConversionCompatibility nullCompatibility(@NotNull Type target) {
         return ConversionCompatibility.UNKNOWN;
+    }
+
+    /**
+     * Можно ли привязать ссылку {@code target} к значению типа {@code source}. Ссылки есть
+     * только в C++: там {@code T&} требует объект того же типа или потомка, а временное значение
+     * принимает лишь {@code const T&}.
+     * <p>
+     * По умолчанию ответ тот же, что для преобразования в тип, на который ссылка указывает.
+     *
+     * @param underlying ответ для преобразования {@code source} в {@code target.getTargetType()}
+     */
+    @NotNull
+    default ConversionCompatibility referenceCompatibility(
+            @NotNull Type source,
+            @NotNull ReferenceType target,
+            @NotNull ConversionKind kind,
+            @Nullable Expression value,
+            @NotNull ScopeTable scope,
+            @NotNull ConversionCompatibility underlying) {
+        return underlying;
     }
 
     static TypeConversionSemantics common() {

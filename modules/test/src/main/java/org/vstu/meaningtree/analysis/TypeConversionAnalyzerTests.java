@@ -9,6 +9,7 @@ import org.vstu.meaningtree.nodes.types.NoReturn;
 import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
+import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.nodes.expressions.literals.NullLiteral;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
@@ -325,6 +326,54 @@ public class TypeConversionAnalyzerTests {
                         .filter(check -> !(check.sourceType() instanceof UnknownType))
                         .map(TypeConversionCheck::compatibility)
                         .toList());
+    }
+
+    /**
+     * {@code T&} привязывается только к объекту того же типа или потомка, {@code const T&} —
+     * к любому значению, приводимому к {@code T}. Значение ссылки передаётся как объект, на
+     * который она указывает.
+     */
+    @Test
+    void cppReferenceBindsToAnObjectOrConstToAnyConvertibleValue() {
+        CppTranslator translator = new CppTranslator(Map.of("translationUnitMode", "full", "skipErrors", false));
+        translator.getMeaningTree("""
+                class A {};
+                class B : public A {};
+                int main() {
+                    int x = 1;
+                    const int c = 2;
+                    double d = 1.5;
+                    B b;
+                    int& toObject = x;
+                    int& toLiteral = 1;
+                    const int& constToLiteral = 1;
+                    int& toOtherType = d;
+                    const int& constToOtherType = d;
+                    int& toConstObject = c;
+                    A& toDerived = b;
+                    double fromReference = toObject;
+                    return 0;
+                }
+                """);
+
+        List<TypeConversionCheck> initializers = translator.getLatestTypeConversionReport().orElseThrow()
+                .checks().stream()
+                .filter(check -> check.siteKind() == ConversionSiteKind.INITIALIZER)
+                .toList();
+        assertEquals(List.of(
+                        ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE,
+                        ConversionCompatibility.INCOMPATIBLE,
+                        ConversionCompatibility.COMPATIBLE),
+                initializers.stream()
+                        .filter(check -> check.targetType() instanceof ReferenceType)
+                        .map(TypeConversionCheck::compatibility)
+                        .toList());
+        assertEquals(ConversionCompatibility.COMPATIBLE, initializers.getLast().compatibility(),
+                "значение int& приводится к double как int");
     }
 
     /** В Java {@code new} даёт сам объект: его тип — созданный класс, а не объявленный. */

@@ -25,7 +25,9 @@ import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.utils.analysis.types.SimpleTypeInferrer;
+import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionCompatibility;
 import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionKind;
+import org.vstu.meaningtree.utils.analysis.types.conversion.ConversionSiteKind;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
@@ -132,9 +134,7 @@ public final class OverloadCallResolver {
         List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
 
         List<FunctionDeclaration> exact = applicable.stream()
-                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration,
-                        (argument, parameter) -> argument.equalsIgnoring(
-                                parameter, TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)))
+                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, this::isExactMatch))
                 .toList();
         if (exact.size() == 1) {
             return Optional.of(exact.getFirst());
@@ -202,32 +202,61 @@ public final class OverloadCallResolver {
         return strictlyBetterSomewhere ? -1 : 0;
     }
 
+    /** Проверка одного аргумента: его тип, тип параметра и само выражение-аргумент. */
+    @FunctionalInterface
+    private interface ArgumentCheck {
+        boolean accepts(Type argument, Type parameter, Expression value);
+    }
+
     private boolean allArgumentsMatch(Callable call,
                                       List<Type> argumentTypes,
                                       FunctionDeclaration declaration,
-                                      java.util.function.BiPredicate<Type, Type> accepts) {
+                                      ArgumentCheck check) {
         List<Type> targets = mapArguments(call.getArguments(), declaration.getArguments());
         if (targets == null || targets.size() != argumentTypes.size()) {
             return false;
         }
         for (int index = 0; index < targets.size(); index++) {
-            if (!accepts.test(argumentTypes.get(index), targets.get(index))) {
+            Expression value = argumentValue(call.getArguments().get(index));
+            if (!check.accepts(argumentTypes.get(index), targets.get(index), value)) {
                 return false;
             }
         }
         return true;
     }
 
-    /** Тип фактического аргумента; именованный аргумент несёт значение внутри себя. */
-    private boolean isImplicitlyCompatible(Type source, Type target) {
-        return conversions.isCompatible(source, target, ConversionKind.IMPLICIT, scope);
+    /**
+     * Тот же тип с точностью до {@code const} и ссылки: {@code int} для {@code int&} — точное
+     * совпадение, если ссылку вообще можно привязать к этому аргументу ({@code int&} не
+     * принимает литерал {@code 1}).
+     */
+    private boolean isExactMatch(Type argument, Type parameter, Expression value) {
+        if (!dereferenced(argument).equalsIgnoring(
+                dereferenced(parameter), TypeConversionSemantics.VALUE_NEUTRAL_MODIFIERS)) {
+            return false;
+        }
+        return !(parameter instanceof ReferenceType) || isImplicitlyCompatible(argument, parameter, value);
+    }
+
+    private static Type dereferenced(Type type) {
+        return type instanceof ReferenceType reference ? reference.getTargetType() : type;
+    }
+
+    /** Выражение нужно правилам языка: {@code int&} принимает переменную, но не литерал. */
+    private boolean isImplicitlyCompatible(Type source, Type target, Expression value) {
+        return conversions.compatibility(source, target, ConversionKind.IMPLICIT,
+                ConversionSiteKind.ARGUMENT, value, scope) == ConversionCompatibility.COMPATIBLE;
+    }
+
+    /** Значение аргумента; именованный аргумент несёт его внутри себя. */
+    private static Expression argumentValue(Expression argument) {
+        return argument instanceof DefinitionArgument definitionArgument
+                ? definitionArgument.getInitialExpression()
+                : argument;
     }
 
     private Type argumentType(Expression argument) {
-        Expression value = argument instanceof DefinitionArgument definitionArgument
-                ? definitionArgument.getInitialExpression()
-                : argument;
-        return infer(value);
+        return infer(argumentValue(argument));
     }
 
     /** Типы параметров выбранной декларации в порядке аргументов вызова. */

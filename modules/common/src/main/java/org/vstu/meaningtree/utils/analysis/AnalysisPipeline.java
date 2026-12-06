@@ -12,8 +12,10 @@ import org.vstu.meaningtree.utils.analysis.symbols.OverloadCallResolver;
 import org.vstu.meaningtree.utils.analysis.symbols.OverloadIndexer;
 import org.vstu.meaningtree.utils.analysis.symbols.OverrideResolver;
 import org.vstu.meaningtree.utils.analysis.symbols.SymbolResolver;
+import org.vstu.meaningtree.utils.analysis.types.CallResultTypeRefiner;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionReport;
+import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Objects;
@@ -95,8 +97,7 @@ public final class AnalysisPipeline {
         new OverloadIndexer(tree, scope, behavior.overloadSemantics()).index();
         TypeConversionAnalyzer typeConversionAnalyzer = new TypeConversionAnalyzer(
                 behavior.typeConversionSemantics(), behavior.overloadSemantics());
-        new OverloadCallResolver(tree, scope, typeConversionAnalyzer, behavior.overloadSemantics())
-                .resolveAll();
+        resolveCallsAndResultTypes(behavior, typeConversionAnalyzer);
         typeConversionReport = typeConversionAnalyzer.analyze(tree, scope);
         ExpressionValueEvaluator evaluator = new ExpressionValueEvaluator(tree, scope);
         evaluator.analyze();
@@ -106,6 +107,26 @@ public final class AnalysisPipeline {
         }
         return this;
     }
+
+    /**
+     * Разрешение вызовов, а в языках с неявными объявлениями — и вывод типа переменных из
+     * результата разрешённого вызова ({@link CallResultTypeRefiner}). Тип переменной нужен,
+     * чтобы разрешить вызов на ней: {@code r = q.size()} после {@code q = p.moved(1)}. Поэтому
+     * оба шага повторяются, пока типы уточняются; каждый круг продвигает цепочку на звено.
+     */
+    private void resolveCallsAndResultTypes(LanguageBehavior behavior, TypeConversionAnalyzer conversions) {
+        new OverloadCallResolver(tree, scope, conversions, behavior.overloadSemantics()).resolveAll();
+        if (behavior.assignmentBinding() != AssignmentBinding.LOCAL) {
+            return;
+        }
+        CallResultTypeRefiner refiner = new CallResultTypeRefiner(tree, scope);
+        for (int round = 0; round < MAX_RESULT_TYPE_ROUNDS && refiner.refine(); round++) {
+            new OverloadCallResolver(tree, scope, conversions, behavior.overloadSemantics()).resolveAll();
+        }
+    }
+
+    /** Предел кругов: длина цепочки вызовов, через которую выводится тип переменной. */
+    private static final int MAX_RESULT_TYPE_ROUNDS = 8;
 
     private void resolveImports() {
         ImportResolver resolver = translator.getImportResolver();

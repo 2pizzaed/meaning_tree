@@ -1188,6 +1188,41 @@ group: StructuresOOP
             Point p = new Point(1);
             new Point(2).moved(1);
 
+    case: MethodCallResultGivesVariableType
+        main python:
+            class Point:
+                def __init__(self, x: int):
+                    self.x = x
+
+                def moved(self, d: int) -> Point:
+                    return Point(self.x + d)
+
+                def size(self) -> int:
+                    return self.x
+            p = Point(2)
+            q = p.moved(1)
+            n = q.moved(3).size()
+
+        java:
+            class Point {
+                public int x;
+
+                public Point(int x) {
+                    this.x = x;
+                }
+
+                public Point moved(int d) {
+                    return new Point(this.x + d);
+                }
+
+                public int size() {
+                    return this.x;
+                }
+            }
+            Point p = new Point(2);
+            Point q = p.moved(1);
+            int n = q.moved(3).size();
+
     case: AttributeAnnotationInMethodDeclaresField
         main python:
             class A:

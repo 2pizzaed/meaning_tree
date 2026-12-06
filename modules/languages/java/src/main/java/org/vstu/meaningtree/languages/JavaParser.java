@@ -26,6 +26,7 @@ import org.vstu.meaningtree.nodes.expressions.comparison.*;
 import org.vstu.meaningtree.nodes.expressions.identifiers.JumpLabel;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.literals.*;
 import org.vstu.meaningtree.nodes.expressions.logical.NotOp;
@@ -157,6 +158,7 @@ public class JavaParser extends LanguageParser {
         registerTSNodeHandler("constructor_body", CompoundStatement.class, this::fromBlockTSNode);
         registerTSNodeHandler("explicit_constructor_invocation", ExpressionStatement.class, this::fromExplicitConstructorInvocationTSNode);
         registerTSNodeHandler("this", SelfReference.class, this::fromThisTSNode);
+        registerTSNodeHandler("super", SuperClassReference.class, node -> new SuperClassReference());
         registerTSNodeHandler("character_literal", CharacterLiteral.class, this::fromCharacterLiteralTSNode);
         registerTSNodeHandler("do_statement", Loop.class, this::fromDoStatementTSNode);
         registerTSNodeHandler("instanceof_expression", InstanceOfOp.class, this::fromInstanceOfTSNode);

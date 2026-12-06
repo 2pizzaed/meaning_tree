@@ -3031,6 +3031,16 @@ group: StructuresOOP
                 def g(self) -> int:
                     return super().f()
 
+        c++:
+            class B : public A
+            {
+                public:
+                    virtual int g()
+                    {
+                        return A::f();
+                    }
+            };
+
     case: InstanceFieldDeclaration
         python:
             class A:

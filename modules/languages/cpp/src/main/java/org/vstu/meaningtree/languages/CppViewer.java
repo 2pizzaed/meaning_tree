@@ -41,6 +41,7 @@ import org.vstu.meaningtree.nodes.expressions.identifiers.QualifiedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.literals.*;
 import org.vstu.meaningtree.nodes.expressions.logical.NotOp;
 import org.vstu.meaningtree.nodes.expressions.logical.ShortCircuitAndOp;
@@ -254,7 +255,7 @@ public class CppViewer extends LanguageViewer {
         registerRenderer(ObjectConstructorDefinition.class, this::toStringObjectConstructorDefinition);
         registerRenderer(ObjectDestructorDefinition.class, this::toStringObjectDestructorDefinition);
         registerRenderer(ClassDeclaration.class, this::toStringClassDeclaration);
-        registerRenderer(ClassDefinition.class, this::toStringClassDefinition);
+        registerRenderer(ClassDefinition.class, this::toStringClassDefinitionInScope);
         registerRenderer(EnumDeclaration.class, this::toStringEnumDeclaration);
         registerRenderer(EnumConstantDeclaration.class, this::toStringEnumConstantDeclaration);
         registerRenderer(DeclarationArgument.class, this::toStringDeclarationArgument);
@@ -471,6 +472,35 @@ public class CppViewer extends LanguageViewer {
         return constant.hasValue()
                 ? "%s = %s".formatted(toString(constant.getName()), toString(constant.getValue()))
                 : toString(constant.getName());
+    }
+
+    /** Классы, которые сейчас печатаются, от внешнего к вложенному: по ним {@code super} печатается именем предка. */
+    private final Deque<ClassDeclaration> renderedClasses = new ArrayDeque<>();
+
+    private String toStringClassDefinitionInScope(ClassDefinition definition) {
+        renderedClasses.push(definition.getDeclaration());
+        try {
+            return toStringClassDefinition(definition);
+        } finally {
+            renderedClasses.pop();
+        }
+    }
+
+    /**
+     * Имя класса, на который указывает {@code super}: единственный прямой предок-класс
+     * печатаемого класса. Интерфейсы Java ({@code implements}) не в счёт: {@code super} в Java —
+     * всегда суперкласс.
+     */
+    private String superClassName() {
+        ClassDeclaration current = renderedClasses.peek();
+        List<Type> classes = current == null ? List.of() : current.getParents().stream()
+                .filter(parent -> !(parent instanceof org.vstu.meaningtree.nodes.types.user.Interface)
+                        && !(parent instanceof org.vstu.meaningtree.nodes.types.GenericInterface))
+                .toList();
+        if (classes.size() != 1) {
+            throw new UnsupportedViewingException("`super` needs exactly one base class in C++");
+        }
+        return toString(classes.getFirst());
     }
 
     private String toStringClassDefinition(ClassDefinition definition) {
@@ -1528,6 +1558,9 @@ public class CppViewer extends LanguageViewer {
             return String.format("%s::%s", toString(memAccess.getExpression()), toString(memAccess.getMember()));
         }
 
+        if (memAccess.getExpression() instanceof SuperClassReference) {
+            return "%s::%s".formatted(superClassName(), toString(memAccess.getMember()));
+        }
         String token = memAccess instanceof PointerMemberAccess || memAccess.getExpression() instanceof SelfReference
                 ? "->"
                 : ".";
@@ -2226,6 +2259,10 @@ public class CppViewer extends LanguageViewer {
 
     @NotNull
     private String toStringMethodCall(@NotNull MethodCall methodCall) {
+        if (methodCall.getObject() instanceof SuperClassReference) {
+            return "%s::%s(%s)".formatted(superClassName(), toString(methodCall.getFunctionName()),
+                    toStringFunctionCallArgumentsList(methodCall.getArguments()));
+        }
         String token = methodCall instanceof PointerMethodCall || methodCall.getObject() instanceof SelfReference
                 ? "->" : ".";
         return "%s%s%s(%s)".formatted(

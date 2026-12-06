@@ -13,6 +13,7 @@ import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.types.ObjectType;
@@ -769,25 +770,41 @@ class OverloadCallResolverTests {
         assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
     }
 
-    /** C++ {@code A::f()} в методе потомка — метод названного класса, без диспетчеризации. */
+    /**
+     * C++ {@code A::f()} в методе потомка — метод названного класса, без диспетчеризации. При
+     * единственном предке разбор даёт тот же узел, что Java {@code super.f()}; при нескольких
+     * вызов остаётся квалифицированным именем.
+     */
     @Test
     void cppQualifiedCallResolvesToNamedClassMember() {
-        MeaningTree tree = parse(new CppTranslator(), """
+        MeaningTree single = parse(new CppTranslator(), """
                 struct A { virtual int f() { return 1; } };
                 struct B : A {
                     int f() { return 2; }
                     int g() { return A::f(); }
                 };
                 """);
-        Callable call = null;
-        for (NodeInfo info : tree) {
+        Callable superCall = methodCallsNamed(single, "f").getFirst();
+        assertInstanceOf(SuperClassReference.class, ((MethodCall) superCall).getObject());
+        assertEquals("A", ownerName(resolved(superCall)));
+
+        MeaningTree multiple = parse(new CppTranslator(), """
+                struct A { virtual int f() { return 1; } };
+                struct C { int h() { return 3; } };
+                struct B : A, C {
+                    int f() { return 2; }
+                    int g() { return A::f(); }
+                };
+                """);
+        Callable qualified = null;
+        for (NodeInfo info : multiple) {
             if (info.node() instanceof FunctionCall candidate && !candidate.hasFunctionName()
                     && !(candidate instanceof MethodCall)) {
-                call = candidate;
+                qualified = candidate;
             }
         }
-        assertNotNull(call);
-        assertEquals("A", ownerName(resolved(call)));
+        assertNotNull(qualified);
+        assertEquals("A", ownerName(resolved(qualified)));
     }
 
     /** В Python тело класса из метода не видно: {@code f()} — функция модуля, а не метод {@code A.f}. */

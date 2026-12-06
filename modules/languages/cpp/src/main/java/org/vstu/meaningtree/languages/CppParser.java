@@ -222,6 +222,9 @@ public class CppParser extends LanguageParser {
      */
     private boolean usesDefaultNamespace = false;
 
+    /** Прямые предки разбираемых классов, от внешнего к вложенному: по ним {@code A::f()} узнаётся как вызов предка. */
+    private final java.util.Deque<List<Type>> enclosingClassParents = new java.util.ArrayDeque<>();
+
     /**
      * Ищет {@code using namespace std;} по всему дереву до разбора, а не по ходу него: директива
      * внутри функции стоит выше своих типов, но при разборе поддерева ({@code getMeaningTree(TSNode,
@@ -590,32 +593,37 @@ public class CppParser extends LanguageParser {
         TSNode body = node.getChildByFieldName("body");
         List<Node> members = new ArrayList<>();
         DeclarationModifier visibility = isStructure ? DeclarationModifier.PUBLIC : DeclarationModifier.PRIVATE;
-        for (TSNode child : namedMembers(body, 0)) {
-            switch (child.getType()) {
-                case "access_specifier" -> visibility = fromAccessSpecifier(child);
-                case "comment" -> {
-                    // У комментария нет модификаторов: секцию, в которой он написан, хранит метка,
-                    // иначе вывод не отличит комментарий после "public:" от комментария перед ней
-                    Node comment = parseTSNode(child);
-                    comment.setLabel(new Label(Label.ACCESS_SECTION, visibility.name()).setStealth());
-                    members.add(comment);
-                }
-                case "field_declaration" -> {
-                    TSNode nestedType = child.getChildByFieldName("type");
-                    TSNode functionDeclarator = findDeclarator(child.getChildByFieldName("declarator"), "function_declarator");
-                    if (!nestedType.isNull() && NESTED_TYPE_SPECIFIERS.contains(nestedType.getType())) {
-                        members.add(fromNestedTypeMember(child, nestedType, visibility));
-                    } else if (!functionDeclarator.isNull()) {
-                        members.add(fromClassMethodDeclaration(child, functionDeclarator, declaration, visibility));
-                    } else {
-                        DeclarationModifier fieldVisibility = visibility;
-                        members.add(parseTSNode(child, FieldDeclaration.class,
-                                field -> fromClassField(field, fieldVisibility)));
+        enclosingClassParents.push(parents);
+        try {
+            for (TSNode child : namedMembers(body, 0)) {
+                switch (child.getType()) {
+                    case "access_specifier" -> visibility = fromAccessSpecifier(child);
+                    case "comment" -> {
+                        // У комментария нет модификаторов: секцию, в которой он написан, хранит метка,
+                        // иначе вывод не отличит комментарий после "public:" от комментария перед ней
+                        Node comment = parseTSNode(child);
+                        comment.setLabel(new Label(Label.ACCESS_SECTION, visibility.name()).setStealth());
+                        members.add(comment);
                     }
+                    case "field_declaration" -> {
+                        TSNode nestedType = child.getChildByFieldName("type");
+                        TSNode functionDeclarator = findDeclarator(child.getChildByFieldName("declarator"), "function_declarator");
+                        if (!nestedType.isNull() && NESTED_TYPE_SPECIFIERS.contains(nestedType.getType())) {
+                            members.add(fromNestedTypeMember(child, nestedType, visibility));
+                        } else if (!functionDeclarator.isNull()) {
+                            members.add(fromClassMethodDeclaration(child, functionDeclarator, declaration, visibility));
+                        } else {
+                            DeclarationModifier fieldVisibility = visibility;
+                            members.add(parseTSNode(child, FieldDeclaration.class,
+                                    field -> fromClassField(field, fieldVisibility)));
+                        }
+                    }
+                    case "function_definition" -> members.add(fromClassMethod(child, declaration, visibility));
+                    default -> throw new UnsupportedParsingException("Can't parse class member " + child.getType());
                 }
-                case "function_definition" -> members.add(fromClassMethod(child, declaration, visibility));
-                default -> throw new UnsupportedParsingException("Can't parse class member " + child.getType());
             }
+        } finally {
+            enclosingClassParents.pop();
         }
 
         if (!isStructure && isSemanticInterface(declaration, members)) {
@@ -867,6 +875,22 @@ public class CppParser extends LanguageParser {
             current = inner;
         }
         return new TSNode();
+    }
+
+    /**
+     * {@code A::f}, где {@code A} — единственный прямой предок класса, внутри которого идёт разбор.
+     * При нескольких предках {@code super} неоднозначен, и вызов остаётся квалифицированным.
+     */
+    private boolean isBaseClassQualified(Expression functionName) {
+        if (!(functionName instanceof QualifiedIdentifier qualified)
+                || !(qualified.getScope() instanceof SimpleIdentifier scope)
+                || enclosingClassParents.isEmpty()) {
+            return false;
+        }
+        List<Type> parents = enclosingClassParents.peek();
+        return parents.size() == 1
+                && parents.getFirst() instanceof UserType parent
+                && parent.getName().toString().equals(scope.getName());
     }
 
     private boolean isSemanticInterface(ClassDeclaration classDeclaration, List<Node> members) {
@@ -1909,6 +1933,12 @@ public class CppParser extends LanguageParser {
 
         if (clearFunctionName.toString().equals("pow") && arguments.size() == 2) {
             return new PowOp(arguments.getFirst(), arguments.getLast());
+        }
+
+        if (isBaseClassQualified(functionName)) {
+            // A::f() в методе класса с единственным прямым предком A — вызов метода предка без
+            // диспетчеризации, то же, что Java super.f() и Python super().f()
+            return new MethodCall(new SuperClassReference(), ((QualifiedIdentifier) functionName).getMember(), arguments);
         }
 
         if (functionName instanceof ScopedIdentifier scoped && scoped.getScopeResolution().size() > 1) {

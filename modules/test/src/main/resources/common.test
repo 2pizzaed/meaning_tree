@@ -3083,6 +3083,29 @@ group: StructuresOOP
                     }
             };
 
+    case: VirtualMethodWithBodyKeepsClass
+        main c++:
+            class A
+            {
+                public:
+                    virtual int f()
+                    {
+                        return 1;
+                    }
+            };
+
+        java:
+            class A {
+                public int f() {
+                    return 1;
+                }
+            }
+
+        python:
+            class A:
+                def f(self) -> int:
+                    return 1
+
     case: InterfaceWithMethodArgument
         main java:
             interface Listener {

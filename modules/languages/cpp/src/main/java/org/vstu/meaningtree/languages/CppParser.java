@@ -885,11 +885,24 @@ public class CppParser extends LanguageParser {
                 .anyMatch(method -> !method.getModifiers().contains(DeclarationModifier.PUBLIC)
                         || method.getModifiers().contains(DeclarationModifier.STATIC)
                         || method.getModifiers().contains(DeclarationModifier.FINAL)
-                        || (!method.getModifiers().contains(DeclarationModifier.VIRTUAL)
-                        && !method.getModifiers().contains(DeclarationModifier.ABSTRACT)))) {
+                        || !isInterfaceMember(method))) {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Интерфейсом класс становится, только если у него нельзя создать объект: все методы чисто
+     * виртуальные ({@code = 0}). Виртуальный метод с телом делает класс обычным — в Java он стал
+     * бы {@code default}-методом интерфейса, а {@code new A()} перестал бы компилироваться.
+     * Виртуальный деструктор с телом интерфейсу не мешает: это обычная оговорка C++-интерфейса.
+     */
+    private static boolean isInterfaceMember(MethodDeclaration method) {
+        if (method instanceof ObjectDestructorDeclaration) {
+            return method.getModifiers().contains(DeclarationModifier.VIRTUAL)
+                    || method.getModifiers().contains(DeclarationModifier.ABSTRACT);
+        }
+        return method.getModifiers().contains(DeclarationModifier.ABSTRACT);
     }
 
     private boolean hasConstQualifier(TSNode node) {

@@ -90,7 +90,7 @@ public final class AnalysisPipeline {
                 scope.registerParameters(function);
             }
         }
-        new OverrideResolver(tree, scope).resolve();
+        new OverrideResolver(tree, scope, behavior.overloadSemantics()).resolve();
         new SymbolResolver(tree, scope).resolve();
         new OverloadIndexer(tree, scope, behavior.overloadSemantics()).index();
         TypeConversionAnalyzer typeConversionAnalyzer = new TypeConversionAnalyzer(

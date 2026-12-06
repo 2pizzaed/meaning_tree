@@ -246,6 +246,27 @@ class OverrideResolverTests {
     }
 
     /** Клон — ещё не проанализированный узел: связь с предком проставляет анализ, а не копирование. */
+    /** В Python метод переопределяется по имени: параметры у переопределения могут быть другими. */
+    @Test
+    void pythonOverridesByNameRegardlessOfParameters() {
+        MeaningTree tree = new org.vstu.meaningtree.languages.PythonTranslator().getMeaningTree("""
+                class A:
+                    def f(self, x):
+                        return 1
+                class B(A):
+                    def f(self, x, y=0):
+                        return 2
+                """);
+        List<MethodDeclaration> methods = new java.util.ArrayList<>();
+        for (var info : tree) {
+            if (info.node() instanceof MethodDeclaration method && method.getName().toString().equals("f")) {
+                methods.add(method);
+            }
+        }
+        assertEquals(2, methods.size());
+        assertSame(methods.get(0), methods.get(1).getOverriddenFromSingle());
+    }
+
     @Test
     void cloneCarriesNoOverrideLink() {
         ClassDeclaration parentDecl = new ClassDeclaration(new SimpleIdentifier("A"));

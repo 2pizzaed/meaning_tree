@@ -37,10 +37,23 @@ import java.util.*;
 public final class OverrideResolver {
     private final MeaningTree meaningTree;
     private final ScopeTable scopeTable;
+    private final boolean overridesByNameOnly;
 
+    /** Сигнатуры сравниваются по правилам языка с перегрузкой (Java, C++). */
     public OverrideResolver(@NotNull MeaningTree meaningTree, @NotNull ScopeTable scopeTable) {
+        this(meaningTree, scopeTable, OverloadSemantics.bySignature());
+    }
+
+    /**
+     * @param semantics если язык не перегружает имена ({@link OverloadSemantics#allowsOverloading()}
+     *                  ложно, Python), метод потомка переопределяет одноимённый метод предка при
+     *                  любых параметрах: у объекта по имени есть только один атрибут
+     */
+    public OverrideResolver(@NotNull MeaningTree meaningTree, @NotNull ScopeTable scopeTable,
+                            @NotNull OverloadSemantics semantics) {
         this.meaningTree = Objects.requireNonNull(meaningTree);
         this.scopeTable = Objects.requireNonNull(scopeTable);
+        this.overridesByNameOnly = !semantics.allowsOverloading();
     }
 
     /** Запускает разрешение переопределений методов для всего дерева. */
@@ -198,6 +211,9 @@ public final class OverrideResolver {
     private SignatureMatch signatureMatch(MethodDeclaration method, MethodDeclaration candidate) {
         if (!method.getName().equals(candidate.getName())) {
             return SignatureMatch.NONE;
+        }
+        if (overridesByNameOnly) {
+            return SignatureMatch.EXACT;
         }
         List<DeclarationArgument> methodArgs = method.getArguments();
         List<DeclarationArgument> candidateArgs = candidate.getArguments();

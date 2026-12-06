@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.definitions.GeneratorDefinition;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.expressions.BinaryExpression;
 import org.vstu.meaningtree.nodes.expressions.Literal;
@@ -14,6 +15,7 @@ import org.vstu.meaningtree.nodes.expressions.UnaryExpression;
 import org.vstu.meaningtree.nodes.expressions.bitwise.InversionOp;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
+import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.comparison.BinaryComparison;
 import org.vstu.meaningtree.nodes.expressions.comparison.CompoundComparison;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
@@ -570,8 +572,7 @@ public class SimpleTypeInferrer {
             case ConstructorCall constructorCall -> (Type) constructorCall.getOwner().freshClone();
             case ObjectNewExpression allocation -> allocated(allocation, scope);
             case ArrayNewExpression allocation -> allocated(allocation, scope);
-            case FunctionCall functionCall when functionCall.hasFunctionName() ->
-                    scope.scope().getFunctionReturnType(functionCall.getFunctionName());
+            case FunctionCall functionCall when functionCall.hasFunctionName() -> returnType(functionCall, scope);
             default -> new UnknownType();
             //default -> throw new IllegalStateException("Unexpected expression type: " + expression.getClass());
         };
@@ -580,6 +581,30 @@ public class SimpleTypeInferrer {
     @NotNull
     public static Type inference(@NotNull Expression expression) {
         return inference(expression, new ScopeTable());
+    }
+
+    /**
+     * Тип результата вызова — возвращаемый тип вызываемой функции. Связанный вызов знает её
+     * точно: по одному имени перегрузку не угадать. Несвязанный ищет видимую функцию с этим
+     * именем, включая функции верхнего уровня: они хранятся в общей таблице символов, а не в
+     * цепочке вложенных областей. Метод по имени не ищется — он виден по владельцу, а не
+     * лексически.
+     */
+    @NotNull
+    private static Type returnType(@NotNull FunctionCall call, @NotNull ScopeTable scope) {
+        FunctionDeclaration declaration = call.getResolvedDeclaration();
+        if (declaration == null && !(call instanceof MethodCall)) {
+            declaration = scope.findDeclaration(call.getFunctionName(), FunctionDeclaration.class)
+                    .map(FunctionDeclaration.class::cast)
+                    .orElse(null);
+        }
+        // У генератора декларация хранит тип элемента, а вызов даёт саму последовательность
+        if (declaration == null || declaration.getReturnType() == null
+                || scope.findDefinition(declaration).orElse(null) instanceof GeneratorDefinition) {
+            return new UnknownType();
+        }
+        // Как у приведения: тип может попасть в объявление переменной, нужна свежая копия
+        return (Type) declaration.getReturnType().freshClone();
     }
 
     public static void inference(@NotNull HasAssignmentEffect stmt, @NotNull ScopeTable scope) {

@@ -335,6 +335,34 @@ class OverloadCallResolverTests {
         assertInstanceOf(FloatType.class, resolved(calls.get(1)).getArguments().getFirst().getType());
     }
 
+    /**
+     * C++: вызов функции, возвращающей {@code int&}, — объект и привязывается к {@code int&};
+     * вызов, возвращающий {@code int}, — временное значение, и для него остаётся
+     * {@code f(double)}.
+     */
+    @Test
+    void cppCallResultBindsToReferenceOnlyIfItIsAReference() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int value = 1;
+                int& shared() { return value; }
+                int copy() { return value; }
+                int f(int& a) { return 1; }
+                int f(double a) { return 2; }
+                int main() {
+                    f(shared());
+                    f(copy());
+                    f((value));
+                    return 0;
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "f");
+        assertInstanceOf(ReferenceType.class, resolved(calls.get(0)).getArguments().getFirst().getType());
+        assertInstanceOf(FloatType.class, resolved(calls.get(1)).getArguments().getFirst().getType());
+        assertInstanceOf(ReferenceType.class, resolved(calls.get(2)).getArguments().getFirst().getType(),
+                "переменная в скобках — тот же объект");
+    }
+
     /** C++: объект-потомок передаётся в параметр-ссылку на базовый класс. */
     @Test
     void cppDerivedObjectBindsToReferenceToBase() {

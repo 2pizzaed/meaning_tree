@@ -64,6 +64,7 @@ public interface TypeConversionSemantics {
      * <p>
      * По умолчанию ответ тот же, что для преобразования в тип, на который ссылка указывает.
      *
+     * @param source     тип значения; сам может быть ссылкой
      * @param underlying ответ для преобразования {@code source} в {@code target.getTargetType()}
      */
     @NotNull

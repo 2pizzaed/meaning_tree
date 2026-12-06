@@ -7,6 +7,8 @@ import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.expressions.BinaryExpression;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.Literal;
+import org.vstu.meaningtree.nodes.expressions.ParenthesizedExpression;
+import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
 import org.vstu.meaningtree.nodes.expressions.other.AssignmentExpression;
 import org.vstu.meaningtree.nodes.expressions.other.IndexExpression;
@@ -71,27 +73,35 @@ public final class CppTypeConversionSemantics implements TypeConversionSemantics
                 || underlying != ConversionCompatibility.COMPATIBLE) {
             return underlying;
         }
-        boolean sameOrDerived = source.equalsIgnoring(referenced, VALUE_NEUTRAL_MODIFIERS)
-                || source instanceof UserType derived && referenced instanceof UserType base
+        Type object = source instanceof ReferenceType reference ? reference.getTargetType() : source;
+        boolean sameOrDerived = object.equalsIgnoring(referenced, VALUE_NEUTRAL_MODIFIERS)
+                || object instanceof UserType derived && referenced instanceof UserType base
                     && scope.isSubtypeOf(derived, base);
-        if (!sameOrDerived || source.isConst()) {
+        if (!sameOrDerived || object.isConst()) {
             return ConversionCompatibility.INCOMPATIBLE;
+        }
+        // Выражение ссылочного типа — всегда объект: переменная-ссылка, вызов get() у int& get()
+        if (source instanceof ReferenceType) {
+            return ConversionCompatibility.COMPATIBLE;
         }
         return valueCategory(value);
     }
 
     /**
-     * Объект ли значение: переменная, поле, элемент массива, разыменование, присваивание.
-     * Литерал и результат арифметики — временные. Вызов может вернуть ссылку, а прочие
-     * выражения здесь не разбираются, поэтому о них ответ неизвестен.
+     * Объект ли значение не ссылочного типа: переменная, поле, элемент массива, разыменование,
+     * присваивание. Литерал, результат арифметики и вызов функции, возвращающей значение, —
+     * временные. Прочие выражения здесь не разбираются, поэтому о них ответ неизвестен.
      */
     private static ConversionCompatibility valueCategory(@Nullable Expression value) {
+        if (value instanceof ParenthesizedExpression parenthesized) {
+            return valueCategory(parenthesized.getExpression());
+        }
         if (value instanceof Identifier && !(value instanceof SelfReference)
                 || value instanceof MemberAccess || value instanceof IndexExpression
                 || value instanceof PointerUnpackOp || value instanceof AssignmentExpression) {
             return ConversionCompatibility.COMPATIBLE;
         }
-        if (value instanceof Literal || value instanceof BinaryExpression) {
+        if (value instanceof Literal || value instanceof BinaryExpression || value instanceof FunctionCall) {
             return ConversionCompatibility.INCOMPATIBLE;
         }
         return ConversionCompatibility.UNKNOWN;

@@ -106,14 +106,16 @@ public class TypeConversionAnalyzer {
         if (source instanceof UnknownType) {
             return ConversionCompatibility.UNKNOWN;
         }
-        // Значение ссылки — объект, на который она указывает: int& r передаётся как int
-        if (source instanceof ReferenceType reference) {
-            return compatibility(reference.getTargetType(), target, kind, siteKind, value, scope);
-        }
+        // Привязка ссылки разбирается до снятия ссылки с источника: что значение само ссылочного
+        // типа (переменная-ссылка, вызов функции, возвращающей ссылку), языку важно
         if (target instanceof ReferenceType reference) {
             ConversionCompatibility underlying =
                     compatibility(source, reference.getTargetType(), kind, siteKind, value, scope);
             return semantics.referenceCompatibility(source, reference, kind, value, scope, underlying);
+        }
+        // Значение ссылки — объект, на который она указывает: int& r передаётся как int
+        if (source instanceof ReferenceType reference) {
+            return compatibility(reference.getTargetType(), target, kind, siteKind, value, scope);
         }
         Optional<ConversionCompatibility> object = objectCompatibility(source, target, kind);
         if (object.isPresent()) {

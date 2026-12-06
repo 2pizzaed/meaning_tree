@@ -5,7 +5,6 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Declaration;
 import org.vstu.meaningtree.nodes.Node;
 import org.vstu.meaningtree.nodes.Type;
-import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.SeparatedVariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
@@ -13,7 +12,6 @@ import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.statements.CompoundStatement;
-import org.vstu.meaningtree.nodes.types.UnknownType;
 
 import java.io.Serializable;
 import java.util.*;
@@ -334,16 +332,6 @@ public class ScopeTableElement implements Serializable {
 
     public void changeVariableType(@NotNull SimpleIdentifier name, @NotNull Type type) {
         changeVariableType(name, type, true);
-    }
-
-    @NotNull
-    public Type getFunctionReturnType(@NotNull SimpleIdentifier name) {
-        var method = findDeclaration(name, FunctionDeclaration.class);
-        if (method.isPresent()) {
-            FunctionDeclaration methodDecl = (FunctionDeclaration) method.get();
-            return methodDecl.getReturnType();
-        }
-        return new UnknownType();
     }
 
     @NotNull

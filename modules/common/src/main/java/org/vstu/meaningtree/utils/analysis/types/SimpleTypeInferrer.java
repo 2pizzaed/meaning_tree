@@ -57,7 +57,8 @@ public class SimpleTypeInferrer {
     @NotNull
     public static NumericType inference(@NotNull NumericLiteral numericLiteral) {
         return switch (numericLiteral) {
-            case FloatLiteral floatLiteral -> new FloatType();
+            // 1.5 — double, 1.5f — float: от этого зависит выбор f(float) или f(double)
+            case FloatLiteral floatLiteral -> new FloatType(floatLiteral.isDoublePrecision() ? 64 : 32);
             case IntegerLiteral integerLiteral -> new IntType();
             default -> throw new IllegalStateException("Unexpected number type: " + numericLiteral);
         };

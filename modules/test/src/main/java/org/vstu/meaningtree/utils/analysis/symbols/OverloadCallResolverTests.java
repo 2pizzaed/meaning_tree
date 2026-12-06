@@ -17,7 +17,9 @@ import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.types.ObjectType;
 import org.vstu.meaningtree.nodes.types.UserType;
+import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
+import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,9 +96,10 @@ class OverloadCallResolverTests {
     }
 
     /**
-     * И Java, и C++ предпочитают меньшее расширение: {@code int -> long} выигрывает у
+     * Java предпочитает меньшее расширение: {@code int -> long} выигрывает у
      * {@code int -> double}. Пока допустимые преобразования считались равнозначными, такой
-     * вызов оставался несвязанным, хотя язык различает кандидатов однозначно.
+     * вызов оставался несвязанным, хотя язык различает кандидатов однозначно. В C++ тот же вызов
+     * неоднозначен (см. {@link #cppConversionsOfOneRankAreAmbiguous()}).
      */
     @Test
     void prefersSmallerWideningConversion() {
@@ -236,6 +239,96 @@ class OverloadCallResolverTests {
         FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
         assertEquals(32, ((IntType) declaration.getArguments().getFirst().getType()).getBitsize(),
                 "const int совпадает с int точно, а не через расширение");
+    }
+
+    /** C++: продвижение {@code char -> int} лучше преобразования {@code char -> short}. */
+    @Test
+    void cppPrefersPromotionOverConversion() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(short a) { return 1; }
+                int f(int a) { return 2; }
+                int main() {
+                    char c = 'a';
+                    return f(c);
+                }
+                """);
+
+        FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
+        assertEquals(32, ((IntType) declaration.getArguments().getFirst().getType()).getBitsize(),
+                "char продвигается в int, а в short только преобразуется");
+    }
+
+    /** C++: {@code float -> double} — продвижение, {@code float -> int} — преобразование. */
+    @Test
+    void cppPromotesFloatToDouble() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(int a) { return 1; }
+                int f(double a) { return 2; }
+                int main() {
+                    float x = 1.5f;
+                    return f(x);
+                }
+                """);
+
+        assertInstanceOf(FloatType.class,
+                resolved(callsNamed(tree, "f").getFirst()).getArguments().getFirst().getType());
+    }
+
+    /**
+     * C++ не сравнивает преобразования одного ранга по «расстоянию»: {@code int -> long} и
+     * {@code int -> double} равноправны, и вызов неоднозначен. Выбор по разрядности дал бы
+     * {@code f(long)} там, где компилятор сообщает об ошибке.
+     */
+    @Test
+    void cppConversionsOfOneRankAreAmbiguous() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(long a) { return 1; }
+                int f(double a) { return 2; }
+                int main() {
+                    int x = 1;
+                    return f(x);
+                }
+                """);
+
+        assertNull(callsNamed(tree, "f").getFirst().getResolvedDeclaration());
+    }
+
+    /** Литерал {@code 1.5} в C++ — {@code double}, а не {@code float}. */
+    @Test
+    void cppDoubleLiteralMatchesDoubleExactly() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                int f(float a) { return 1; }
+                int f(double a) { return 2; }
+                int main() {
+                    f(1.5);
+                    f(1.5f);
+                    return 0;
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "f");
+        assertEquals(64, ((FloatType) resolved(calls.get(0)).getArguments().getFirst().getType()).getBitsize());
+        assertEquals(32, ((FloatType) resolved(calls.get(1)).getArguments().getFirst().getType()).getBitsize());
+    }
+
+    /** C++: указатель на ближний базовый класс лучше указателя на дальний. */
+    @Test
+    void cppPrefersPointerToTheClosestBase() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                class A {};
+                class B : public A {};
+                class C : public B {};
+                int f(A* a) { return 1; }
+                int f(B* b) { return 2; }
+                int main() {
+                    C* c = new C();
+                    return f(c);
+                }
+                """);
+
+        PointerType parameter = (PointerType) resolved(callsNamed(tree, "f").getFirst())
+                .getArguments().getFirst().getType();
+        assertEquals("B", ((UserType) parameter.getTargetType()).getName().toString());
     }
 
     /** Ближний предок лучше дальнего: так выбирают и Java (самый специфичный метод), и C++. */

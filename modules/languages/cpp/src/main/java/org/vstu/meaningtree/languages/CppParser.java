@@ -80,11 +80,11 @@ import org.vstu.meaningtree.utils.analysis.imports.CppImportResolver;
 import org.vstu.meaningtree.utils.analysis.imports.ImportResolver;
 import org.vstu.meaningtree.utils.analysis.library.CppStandardLibrary;
 import org.vstu.meaningtree.utils.analysis.types.CStringTypeInferrer;
+import org.vstu.meaningtree.utils.analysis.types.CppOverloadSemantics;
 import org.vstu.meaningtree.utils.analysis.types.CppTypeConversionSemantics;
 import org.vstu.meaningtree.utils.hooks.HookOrder;
 import org.vstu.meaningtree.utils.hooks.HookPhase;
 import org.vstu.meaningtree.utils.scopes.AllocationResult;
-import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -129,7 +129,7 @@ public class CppParser extends LanguageParser {
             List.of("class_specifier", "struct_specifier", "enum_specifier", "union_specifier");
 
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
-            .withOverloadSemantics(OverloadSemantics.bySignatureHidingInherited())
+            .withOverloadSemantics(new CppOverloadSemantics())
             .withTypeConversionSemantics(new CppTypeConversionSemantics())
             .withStandardLibrary(new CppStandardLibrary())
             .withInlineBlockComments(true)

@@ -1240,12 +1240,15 @@ public class PythonParser extends LanguageParser {
     }
 
     private Node fromString(TSNode node) {
-        TSNode content = node.getChild(1);
+        // У пустой строки узла содержимого нет: за string_start сразу идёт string_end, и его
+        // кавычка оказалась бы значением ("" разбиралось как строка из одной кавычки)
+        TSNode contentNode = node.getChild(1);
+        String content = contentNode.getType().equals("string_content") ? getCodePiece(contentNode) : "";
         if (getCodePiece(node.getChild(0)).equals("\"\"\"")
                 && node.getParent().getType().equals("expression_statement")
                 && getNamedChildCountWithoutExtras(node.getParent()) == 1) {
             CommentStyle style = isDocstring(node.getParent()) ? CommentStyle.DOCUMENTATION : CommentStyle.BLOCK;
-            return Comment.fromUnescaped(getCodePiece(content), style);
+            return Comment.fromUnescaped(content, style);
         }
         StringLiteral.Type type = StringLiteral.Type.NONE;
 
@@ -1256,24 +1259,24 @@ public class PythonParser extends LanguageParser {
 
         if (Stream.of("fr", "f", "rf")
                 .anyMatch((String prefix) -> getCodePiece(node.getChild(0)).startsWith(prefix))) {
-            TSNode contentNode = getNamedChildWithoutExtras(node, 1);
+            TSNode part = getNamedChildWithoutExtras(node, 1);
             List<Expression> interpolation = new ArrayList<>();
 
-            while (!contentNode.getType().equals("string_end")) {
-                if (contentNode.getType().equals("string_content")) {
-                    interpolation.add(StringLiteral.fromEscaped(getCodePiece(contentNode), type));
+            while (!part.getType().equals("string_end")) {
+                if (part.getType().equals("string_content")) {
+                    interpolation.add(StringLiteral.fromEscaped(getCodePiece(part), type));
                 } else {
-                    interpolation.add((Expression) parseTSNode(contentNode));
+                    interpolation.add((Expression) parseTSNode(part));
                 }
-                contentNode = contentNode.getNextNamedSibling();
+                part = part.getNextNamedSibling();
             }
             return new InterpolatedStringLiteral(type, interpolation);
         }
 
         if (type == StringLiteral.Type.RAW) {
-            return StringLiteral.fromUnescaped(getCodePiece(content), type);
+            return StringLiteral.fromUnescaped(content, type);
         } else {
-            return StringLiteral.fromEscaped(getCodePiece(content), type);
+            return StringLiteral.fromEscaped(content, type);
         }
     }
 

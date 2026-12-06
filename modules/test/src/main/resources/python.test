@@ -92,6 +92,23 @@ group: LiteralsTest
         python:
             "abc"
 
+    case: EmptyStringLiteral
+        python:
+            ""
+
+        python:
+            ""
+
+    case: EmptyStringLiteralToOtherLanguages
+        main python:
+            a = ''
+
+        java:
+            String a = "";
+
+        cpp:
+            std::string a = "";
+
     case: StringLiteralWithEscape
         python:
             "abc \n\t\r"

@@ -305,7 +305,8 @@ public class PythonSpecialNodeTransformations {
         for (NodeInfo info : def.getBody()) {
             if (info.node() instanceof SimpleIdentifier ident && ident.equals(instanceName)) {
                 replaceOrThrow(def, info, new SelfReference(instanceName.getName()).remap(ident));
-            } else if (info.node() instanceof SimpleIdentifier ident && ident.getName().equals("super")) {
+            } else if (info.node() instanceof SimpleIdentifier ident && ident.getName().equals("super")
+                    && !(ident instanceof SuperClassReference)) {
                 replaceOrThrow(def, info, new SuperClassReference().remap(ident));
             }
         }

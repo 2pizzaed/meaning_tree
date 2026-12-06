@@ -347,12 +347,12 @@ public final class OverloadCallResolver {
     }
 
     /**
-     * {@code this}/{@code self} — объект охватывающего класса; {@code super} (Java) и
-     * {@code super()} (Python) — поиск с прямых предков охватывающего класса; имя класса, не
+     * {@code this}/{@code self} — объект охватывающего класса; {@code super} (в Python разбор
+     * даёт тот же узел для {@code super()}) — поиск с прямых предков охватывающего класса; имя класса, не
      * занятое переменной, — статический вызов; иначе — выведенный тип выражения.
      */
     private Receiver receiver(NodeInfo info, Expression object) {
-        if (object instanceof SuperClassReference || isPythonSuperCall(object)) {
+        if (object instanceof SuperClassReference) {
             UserType own = enclosingClassType(info);
             return own == null ? Receiver.UNKNOWN : new Receiver(List.copyOf(scope.typeHierarchy().directParents(own)), false);
         }
@@ -370,12 +370,6 @@ public final class OverloadCallResolver {
             return new Receiver(List.of(classType), true);
         }
         return Receiver.UNKNOWN;
-    }
-
-    private static boolean isPythonSuperCall(Expression object) {
-        return object instanceof FunctionCall call && !(call instanceof MethodCall)
-                && call.getCallableName() instanceof SuperClassReference
-                && call.getArguments().isEmpty();
     }
 
     @Nullable

@@ -3018,6 +3018,19 @@ group: StructuresOOP
                 }
             };
 
+    case[translationUnitMode="procedural"]: SuperMethodCall
+        java:
+            class B extends A {
+                public int g() {
+                    return super.f();
+                }
+            }
+
+        python:
+            class B(A):
+                def g(self) -> int:
+                    return super().f()
+
     case: InstanceFieldDeclaration
         python:
             class A:

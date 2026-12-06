@@ -30,6 +30,7 @@ import org.vstu.meaningtree.nodes.expressions.comprehensions.ContainerBasedCompr
 import org.vstu.meaningtree.nodes.expressions.comprehensions.RangeBasedComprehension;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.literals.*;
 import org.vstu.meaningtree.nodes.expressions.logical.NotOp;
 import org.vstu.meaningtree.nodes.expressions.logical.ShortCircuitAndOp;
@@ -488,6 +489,13 @@ public class PythonParser extends LanguageParser {
             }
         }
 
+        // super() без аргументов — ссылка на предка, тот же узел, что Java super: иначе
+        // super().f() и super.f() — разные деревья, и перевод между языками их портит.
+        // Форма super(B, self) остаётся вызовом.
+        if (getCodePiece(tsNode).equals("super") && exprs.isEmpty()) {
+            return new SuperClassReference();
+        }
+
         if (getCodePiece(tsNode).equals("print")) {
             return new PrintValues.PrintValuesBuilder()
                     .endWithNewline()
@@ -529,9 +537,7 @@ public class PythonParser extends LanguageParser {
                     , scoped.getScopeResolution().getLast(), exprs);
         }
         if (name instanceof MemberAccess memberAccess) {
-            if (memberAccess.getExpression() instanceof FunctionCall functionCall
-                    && functionCall.hasFunctionName()
-                    && functionCall.getFunction().equalsIdentifier("super")
+            if (memberAccess.getExpression() instanceof SuperClassReference
                     && memberAccess.getMember().equalsIdentifier("__init__")) {
                 return new ConstructorCall(new UnknownType(), true, exprs);
             }

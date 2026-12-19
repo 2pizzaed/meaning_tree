@@ -924,6 +924,46 @@ class OverloadCallResolverTests {
         assertNull(call.getResolutionIssue());
     }
 
+    @Test
+    void javaInheritedClassMethodTakesPrecedenceOverDefault() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                interface I { default int f() { return 1; } default int f(int a) { return a; } }
+                class A { public int f() { return 2; } }
+                class B extends A implements I {}
+                class Main { int use(B b) { return b.f() + b.f(3); } }
+                """);
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        assertEquals("A", ownerName(resolved(calls.getFirst())));
+        assertEquals("I", ownerName(resolved(calls.getLast())));
+    }
+
+    @Test
+    void javaMostSpecificDefaultIsIndependentOfParentOrder() {
+        String program = """
+                interface I { default int f() { return 1; } }
+                interface J extends I { default int f() { return 2; } }
+                class A implements I, J {}
+                class Main { int use(A a) { return a.f(); } }
+                """;
+        for (String code : List.of(program, program.replace("I, J", "J, I"))) {
+            MeaningTree tree = parse(new JavaTranslator(), code);
+            assertEquals("J", ownerName(resolved(methodCallsNamed(tree, "f").getFirst())));
+        }
+    }
+
+    @Test
+    void javaUnrelatedDefaultsAreAmbiguous() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                interface I { default int f() { return 1; } }
+                interface J { default int f() { return 2; } }
+                class A implements I, J {}
+                class Main { int use(A a) { return a.f(); } }
+                """);
+        Callable call = methodCallsNamed(tree, "f").getFirst();
+        assertNull(call.getResolvedDeclaration());
+        assertEquals(CallResolutionIssue.AMBIGUOUS, call.getResolutionIssue());
+    }
+
     private static String ownerName(FunctionDeclaration declaration) {
         return ((MethodDeclaration) declaration).getOwner().getName().toString();
     }

@@ -78,6 +78,7 @@ import org.vstu.meaningtree.utils.analysis.imports.ImportResolver;
 import org.vstu.meaningtree.utils.analysis.imports.JavaImportResolver;
 import org.vstu.meaningtree.utils.analysis.imports.JavaLibraryImportRegistry;
 import org.vstu.meaningtree.utils.analysis.types.JavaTypeConversionSemantics;
+import org.vstu.meaningtree.utils.analysis.types.JavaOverloadSemantics;
 import org.vstu.meaningtree.utils.modules.ImportPathConverter;
 import org.vstu.meaningtree.utils.scopes.ScopeLookupMode;
 
@@ -97,6 +98,7 @@ public class JavaParser extends LanguageParser {
 
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
             .withTypeConversionSemantics(new JavaTypeConversionSemantics())
+            .withOverloadSemantics(new JavaOverloadSemantics())
             .withInlineBlockComments(true);
 
     /**

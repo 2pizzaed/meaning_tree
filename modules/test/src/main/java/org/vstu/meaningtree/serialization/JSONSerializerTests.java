@@ -966,6 +966,26 @@ public class JSONSerializerTests {
         assertNull(call.clone().getResolutionIssue());
     }
 
+    @Test
+    void qualifiedMethodCallsSurviveJsonRoundTrip() {
+        var calls = List.of(
+                new org.vstu.meaningtree.nodes.expressions.calls.MethodCall(
+                        new org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference(),
+                        new SimpleIdentifier("I"), new SimpleIdentifier("f"), List.of()),
+                new org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall(
+                        new SimpleIdentifier("p"), new SimpleIdentifier("C"), new SimpleIdentifier("f"), List.of()));
+        for (var call : calls) {
+            JsonObject json = new JsonSerializer().serialize(call);
+            assertTrue(json.has("qualifier"));
+            assertEquals(call, new JsonDeserializer().deserialize(json));
+            assertEquals(call, call.clone());
+            assertNotSame(call.getQualifier(), call.clone().getQualifier());
+            json.remove("qualifier");
+            var old = (org.vstu.meaningtree.nodes.expressions.calls.MethodCall) new JsonDeserializer().deserialize(json);
+            assertNull(old.getQualifier());
+        }
+    }
+
     private static void collectEstimates(JsonElement element, List<JsonObject> out) {
         if (element instanceof JsonObject object) {
             if (object.has("value_estimate")) {

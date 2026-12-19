@@ -1932,6 +1932,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(call));
         json.add("receiver", serialize(call.getObject()));
         json.add("method_name", serialize(call.getFunction()));
+        if (call.getQualifier() != null) json.add("qualifier", serialize(call.getQualifier()));
         JsonArray args = new JsonArray();
         for (var arg : call.getArguments()) args.add(serialize(arg));
         json.add("arguments", args);

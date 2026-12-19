@@ -1,6 +1,7 @@
 package org.vstu.meaningtree.nodes.expressions.pointers;
 
 import org.vstu.meaningtree.nodes.Expression;
+import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 
@@ -21,6 +22,10 @@ public class PointerMethodCall extends MethodCall {
 
     public PointerMethodCall(Expression object, SimpleIdentifier methodName, List<Expression> arguments) {
         super(object, methodName, arguments);
+    }
+
+    public PointerMethodCall(Expression object, Identifier qualifier, SimpleIdentifier methodName, List<Expression> arguments) {
+        super(object, qualifier, methodName, arguments);
     }
 
     @Override

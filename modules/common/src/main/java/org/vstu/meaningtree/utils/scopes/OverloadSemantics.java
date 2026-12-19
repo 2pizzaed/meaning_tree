@@ -67,6 +67,12 @@ public interface OverloadSemantics {
         return findMethods(scope, List.copyOf(scope.typeHierarchy().directParents(enclosing)), name);
     }
 
+    default MethodSearchResult findQualifiedMethods(ScopeTable scope, UserType receiver, UserType qualifier,
+                                                      SimpleIdentifier name, boolean superReceiver) {
+        return scope.typeHierarchy().isSubtypeOf(receiver, qualifier)
+                ? findMethods(scope, qualifier, name) : MethodSearchResult.empty();
+    }
+
     default MethodSearchResult findMethods(ScopeTable scope, List<UserType> firstLevel, SimpleIdentifier name) {
         List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
         if (level.isEmpty() || name == null) {

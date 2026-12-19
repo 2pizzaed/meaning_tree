@@ -884,11 +884,13 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             );
             case "method_call" -> new MethodCall(
                     deserializeExpression(json.getAsJsonObject("receiver")),
+                    json.has("qualifier") && !json.get("qualifier").isJsonNull() ? (Identifier) deserialize(json.getAsJsonObject("qualifier")) : null,
                     (SimpleIdentifier) deserialize(json.getAsJsonObject("method_name")),
                     deserializeExpressionList(json.getAsJsonArray("arguments"))
             );
             case "pointer_method_call" -> new PointerMethodCall(
                     deserializeExpression(json.getAsJsonObject("receiver")),
+                    json.has("qualifier") && !json.get("qualifier").isJsonNull() ? (Identifier) deserialize(json.getAsJsonObject("qualifier")) : null,
                     (SimpleIdentifier) deserialize(json.getAsJsonObject("method_name")),
                     deserializeExpressionList(json.getAsJsonArray("arguments"))
             );

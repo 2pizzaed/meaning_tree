@@ -331,7 +331,15 @@ public final class OverloadCallResolver {
         if (call instanceof MethodCall methodCall) {
             Receiver receiver = receiver(info, methodCall.getObject());
             MethodSearchResult members;
-            if (methodCall.getObject() instanceof SuperClassReference) {
+            if (methodCall.getQualifier() != null) {
+                boolean superReceiver = methodCall.getObject() instanceof SuperClassReference;
+                UserType owner = superReceiver ? enclosingClassType(info)
+                        : receiver.searchFrom().isEmpty() ? null : receiver.searchFrom().getFirst();
+                Type qualifier = scope.findType(methodCall.getQualifier()).orElse(null);
+                members = owner != null && qualifier instanceof UserType qualified
+                        ? semantics.findQualifiedMethods(scope, owner, qualified, methodCall.getFunctionName(), superReceiver)
+                        : MethodSearchResult.empty();
+            } else if (methodCall.getObject() instanceof SuperClassReference) {
                 UserType enclosing = enclosingClassType(info);
                 members = enclosing == null ? MethodSearchResult.empty()
                         : semantics.findSuperMethods(scope, enclosing, methodCall.getFunctionName());

@@ -3,7 +3,7 @@ package org.vstu.meaningtree.utils.analysis.types;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.ObjectConstructorDeclaration;
-import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.types.UserType;
@@ -74,7 +74,7 @@ public final class PythonOverloadSemantics implements OverloadSemantics {
                 target = result;
             } else if (!target.stream().map(FunctionDeclaration::getId).toList()
                     .equals(result.stream().map(FunctionDeclaration::getId).toList())) {
-                return new MethodSearchResult(CallResolutionIssue.RECEIVER_DEPENDENT);
+                return new MethodSearchResult(CallResolution.Unresolved.RECEIVER_DEPENDENT);
             }
         }
         return unknown || target == null ? MethodSearchResult.empty() : new MethodSearchResult(target);

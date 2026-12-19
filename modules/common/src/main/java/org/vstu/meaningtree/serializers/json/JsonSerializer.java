@@ -37,6 +37,7 @@ import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 import org.vstu.meaningtree.nodes.interfaces.NestedDeclaration;
 import org.vstu.meaningtree.nodes.io.*;
 import org.vstu.meaningtree.nodes.memory.MemoryAllocationCall;
@@ -720,10 +721,12 @@ public class JsonSerializer implements Serializer<JsonObject> {
         // Ссылка на выбранную перегрузку пишется здесь, а не в сериализаторе каждого вида
         // вызова: она одинакова для всех Callable и живёт на общем интерфейсе. Отсутствие поля
         // означает «вызов не разрешён» — законное состояние, а не потерянные данные.
-        if (node instanceof Callable callable && callable.getResolvedDeclaration() != null) {
-            json.addProperty("resolved_declaration_id", callable.getResolvedDeclaration().getId());
-        } else if (node instanceof Callable callable && callable.getResolutionIssue() != null) {
-            json.addProperty("resolution_issue", callable.getResolutionIssue().name());
+        if (node instanceof Callable callable) {
+            switch (callable.getResolution()) {
+                case CallResolution.Resolved result -> json.addProperty("resolved_declaration_id", result.declaration().getId());
+                case CallResolution.Unresolved.UNKNOWN -> { }
+                case CallResolution.Unresolved result -> json.addProperty("resolution_issue", result.name());
+            }
         }
 
         // Оценка значения выражения: пишется для любого выражения, а не только для узлов таблицы

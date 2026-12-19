@@ -3,7 +3,7 @@ package org.vstu.meaningtree.nodes.interfaces;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
-import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 
 import java.util.List;
 
@@ -13,6 +13,10 @@ public interface Callable {
      */
     Expression getCallableName();
     List<Expression> getArguments();
+
+    CallResolution getResolution();
+
+    void setResolution(CallResolution resolution);
 
     /**
      * Декларация, к которой относится вызов, если анализ определил её однозначно.
@@ -24,16 +28,15 @@ public interface Callable {
      * @return декларация вызываемой сущности или {@code null}
      */
     @Nullable
-    FunctionDeclaration getResolvedDeclaration();
+    default FunctionDeclaration getResolvedDeclaration() {
+        return getResolution().declaration();
+    }
 
     /**
      * Связывает вызов с декларацией. Вызывается проходом разрешения вызовов; сам узел эту
      * ссылку не выводит.
      */
-    void setResolvedDeclaration(@Nullable FunctionDeclaration declaration);
-
-    @Nullable
-    CallResolutionIssue getResolutionIssue();
-
-    void setResolutionIssue(@Nullable CallResolutionIssue issue);
+    default void setResolvedDeclaration(@Nullable FunctionDeclaration declaration) {
+        setResolution(declaration == null ? CallResolution.Unresolved.UNKNOWN : new CallResolution.Resolved(declaration));
+    }
 }

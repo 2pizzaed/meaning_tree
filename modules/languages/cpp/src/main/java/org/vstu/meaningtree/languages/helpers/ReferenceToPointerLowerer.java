@@ -194,7 +194,7 @@ public final class ReferenceToPointerLowerer {
                     MethodCall call = (MethodCall) node;
                     PointerMethodCall replacement = new PointerMethodCall(
                             call.getObject(), (SimpleIdentifier) call.getFunctionName(), call.getArguments());
-                    replacement.setResolvedDeclaration(call.getResolvedDeclaration());
+                    replacement.setResolution(call.getResolution());
                     return replacement.remap(call);
                 }
         );

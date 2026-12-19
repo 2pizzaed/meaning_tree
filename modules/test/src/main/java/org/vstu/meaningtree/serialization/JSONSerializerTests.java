@@ -60,6 +60,8 @@ import org.vstu.meaningtree.nodes.types.builtin.IntType;
 import org.vstu.meaningtree.nodes.types.builtin.StringType;
 import org.vstu.meaningtree.serializers.json.JsonDeserializer;
 import org.vstu.meaningtree.serializers.json.JsonSerializer;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
+import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.utils.Label;
 import org.vstu.meaningtree.utils.SourceMap;
 import org.vstu.meaningtree.utils.tokens.Token;
@@ -954,17 +956,49 @@ public class JSONSerializerTests {
 
     @Test
     void unresolvedCallIssueSurvivesJsonRoundTrip() {
-        var call = new org.vstu.meaningtree.nodes.expressions.calls.FunctionCall(new SimpleIdentifier("f"));
         var serializer = new JsonSerializer();
-        assertFalse(serializer.serialize(call).has("resolution_issue"));
-        call.setResolutionIssue(org.vstu.meaningtree.nodes.enums.CallResolutionIssue.AMBIGUOUS);
-        JsonObject json = serializer.serialize(call);
-        assertEquals("AMBIGUOUS", json.get("resolution_issue").getAsString());
-        assertFalse(json.has("resolved_declaration_id"));
-        var restored = (org.vstu.meaningtree.nodes.expressions.calls.FunctionCall) new JsonDeserializer().deserialize(json);
-        assertEquals(call.getResolutionIssue(), restored.getResolutionIssue());
-        assertEquals(call, restored);
-        assertNull(call.clone().getResolutionIssue());
+        List<Callable> calls = List.of(new FunctionCall(new SimpleIdentifier("f")),
+                new ConstructorCall(new org.vstu.meaningtree.nodes.types.user.Class(new SimpleIdentifier("A"))),
+                new ObjectNewExpression(new org.vstu.meaningtree.nodes.types.user.Class(new SimpleIdentifier("A"))));
+        for (Callable call : calls) {
+            for (CallResolution.Unresolved result : CallResolution.Unresolved.values()) {
+                call.setResolution(result);
+                JsonObject json = serializer.serialize((Node) call);
+                if (result == CallResolution.Unresolved.UNKNOWN) assertFalse(json.has("resolution_issue"));
+                else assertEquals(result.name(), json.get("resolution_issue").getAsString());
+                assertFalse(json.has("resolved_declaration_id"));
+                var restored = (Callable) new JsonDeserializer().deserialize(json);
+                assertEquals(result, restored.getResolution());
+                assertEquals(call, restored);
+                assertEquals(CallResolution.Unresolved.UNKNOWN, ((Callable) ((Node) call).clone()).getResolution());
+            }
+        }
+    }
+
+    @Test
+    void resolvedCallsRestoreDeclarationIdentityAndClearResolutionOnClone() {
+        MeaningTree tree = new JavaTranslator(CONFIG).getMeaningTree("""
+                class A {
+                    A(int x) {}
+                    int f() { return 1; }
+                }
+                class B extends A {
+                    B() { super(1); }
+                    static void use() { B b = new B(); b.f(); }
+                }
+                """);
+        var serializer = new JsonSerializer();
+        MeaningTree restored = new JsonDeserializer().deserializeTree(serializer.serialize(tree));
+        List<Callable> calls = restored.iterate().stream().map(info -> info.node())
+                .filter(Callable.class::isInstance).map(Callable.class::cast).toList();
+        assertEquals(3, calls.size());
+        for (Callable call : calls) {
+            var resolution = assertInstanceOf(CallResolution.Resolved.class, call.getResolution());
+            assertSame(resolution.declaration(), call.getResolvedDeclaration());
+            assertTrue(restored.iterate().stream().anyMatch(info -> info.node() == resolution.declaration()));
+            assertEquals(CallResolution.Unresolved.UNKNOWN, ((Callable) ((Node) call).clone()).getResolution());
+        }
+        assertThrows(NullPointerException.class, () -> new CallResolution.Resolved(null));
     }
 
     @Test
@@ -1334,9 +1368,7 @@ public class JSONSerializerTests {
         assertNodeReference(MethodDeclaration.class, "owner");
         assertNodeReference(MethodDeclaration.class, "parent");
         assertNodeReference(MethodDeclaration.class, "overriddenFrom");
-        assertNodeReference(FunctionCall.class, "resolvedDeclaration");
-        assertNodeReference(ConstructorCall.class, "resolvedDeclaration");
-        assertNodeReference(ObjectNewExpression.class, "resolvedDeclaration");
+        assertNodeReference(CallResolution.Resolved.class, "declaration");
     }
 
     private static void assertNodeReference(Class<?> owner, String field) throws NoSuchFieldException {

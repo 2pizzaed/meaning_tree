@@ -1,7 +1,7 @@
 package org.vstu.meaningtree.utils.analysis.types;
 
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
-import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
@@ -49,7 +49,7 @@ final class CppMethodLookup {
                 if (subobject.type().hasSameName(qualifier)) result = merge(result, lookup(subobject));
             }
         }
-        if (result.conflict()) return new MethodSearchResult(CallResolutionIssue.AMBIGUOUS);
+        if (result.conflict()) return new MethodSearchResult(CallResolution.Unresolved.AMBIGUOUS);
         Set<FunctionDeclaration> ambiguousReceivers = result.subobjects().size() <= 1 ? Set.of()
                 : result.methods().stream().filter(m -> !m.getModifiers().contains(DeclarationModifier.STATIC))
                 .collect(Collectors.toSet());

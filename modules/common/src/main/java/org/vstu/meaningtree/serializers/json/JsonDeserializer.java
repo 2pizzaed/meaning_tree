@@ -48,6 +48,7 @@ import org.vstu.meaningtree.nodes.expressions.pointers.PointerPackOp;
 import org.vstu.meaningtree.nodes.expressions.pointers.PointerUnpackOp;
 import org.vstu.meaningtree.nodes.expressions.unary.*;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 import org.vstu.meaningtree.nodes.interfaces.HasComputedType;
 import org.vstu.meaningtree.nodes.interfaces.NestedDeclaration;
 import org.vstu.meaningtree.nodes.io.*;
@@ -2079,7 +2080,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
         JsonElement resolvedId = json.get("resolved_declaration_id");
         if (resolvedId == null || resolvedId.isJsonNull()) {
             if (json.has("resolution_issue") && !json.get("resolution_issue").isJsonNull()) {
-                call.setResolutionIssue(org.vstu.meaningtree.nodes.enums.CallResolutionIssue.valueOf(
+                call.setResolution(CallResolution.Unresolved.valueOf(
                         json.get("resolution_issue").getAsString()));
             }
             return;
@@ -2099,7 +2100,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
         }
         for (Map.Entry<Callable, Long> entry : pendingResolvedDeclarations.entrySet()) {
             if (nodeCache.get(entry.getValue()) instanceof FunctionDeclaration declaration) {
-                entry.getKey().setResolvedDeclaration(declaration);
+                entry.getKey().setResolution(new CallResolution.Resolved(declaration));
             }
         }
         pendingResolvedDeclarations.clear();

@@ -10,7 +10,6 @@ import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
-import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
@@ -174,7 +173,7 @@ class OverloadCallResolverTests {
                 """);
 
         assertNull(callsNamed(tree, "somethingOutside").getFirst().getResolvedDeclaration());
-        assertNull(callsNamed(tree, "somethingOutside").getFirst().getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, callsNamed(tree, "somethingOutside").getFirst().getResolution());
     }
 
     @Test
@@ -186,11 +185,11 @@ class OverloadCallResolverTests {
                 int g() { return f(outside); }
                 """);
         Callable call = callsNamed(tree, "f").getFirst();
-        assertNull(call.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, call.getResolution());
         assertNull(call.getResolvedDeclaration());
-        call.setResolutionIssue(CallResolutionIssue.AMBIGUOUS);
+        call.setResolution(CallResolution.Unresolved.AMBIGUOUS);
         new org.vstu.meaningtree.utils.analysis.AnalysisPipeline(tree, translator.getParseScopeTable(), translator).run(false);
-        assertNull(call.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, call.getResolution());
         assertNull(call.getResolvedDeclaration());
     }
 
@@ -312,7 +311,7 @@ class OverloadCallResolverTests {
                 """);
 
         assertNull(callsNamed(tree, "f").getFirst().getResolvedDeclaration());
-        assertEquals(CallResolutionIssue.AMBIGUOUS, callsNamed(tree, "f").getFirst().getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.AMBIGUOUS, callsNamed(tree, "f").getFirst().getResolution());
     }
 
     /** Литерал {@code 1.5} в C++ — {@code double}, а не {@code float}. */
@@ -887,7 +886,7 @@ class OverloadCallResolverTests {
                 """;
         MeaningTree tree = parse(new PythonTranslator(), program);
         List<Callable> calls = methodCallsNamed(tree, "f");
-        assertEquals(CallResolutionIssue.RECEIVER_DEPENDENT, calls.getFirst().getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.RECEIVER_DEPENDENT, calls.getFirst().getResolution());
         assertNull(calls.getFirst().getResolvedDeclaration());
         assertEquals("B", ownerName(resolved(calls.getLast())));
         MeaningTree reversed = parse(new PythonTranslator(), program.replace("D(B, C)", "D(C, B)"));
@@ -938,7 +937,7 @@ class OverloadCallResolverTests {
                 """);
         Callable call = methodCallsNamed(tree, "f").getLast();
         assertNull(call.getResolvedDeclaration());
-        assertNull(call.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, call.getResolution());
         MeaningTree cycle = parse(new PythonTranslator(), """
                 class A(B):
                     def f(self):
@@ -949,7 +948,7 @@ class OverloadCallResolverTests {
                 """);
         Callable cyclicCall = methodCallsNamed(cycle, "f").getLast();
         assertNull(cyclicCall.getResolvedDeclaration());
-        assertNull(cyclicCall.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, cyclicCall.getResolution());
     }
 
     @Test
@@ -1015,7 +1014,7 @@ class OverloadCallResolverTests {
                 """);
         Callable call = methodCallsNamed(tree, "f").getFirst();
         assertNull(call.getResolvedDeclaration());
-        assertEquals(CallResolutionIssue.AMBIGUOUS, call.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.AMBIGUOUS, call.getResolution());
     }
 
     @Test
@@ -1047,7 +1046,7 @@ class OverloadCallResolverTests {
                 """);
         for (Callable call : methodCallsNamed(tree, "f")) {
             assertNull(call.getResolvedDeclaration());
-            assertNull(call.getResolutionIssue());
+            assertEquals(CallResolution.Unresolved.UNKNOWN, call.getResolution());
         }
     }
 
@@ -1092,7 +1091,7 @@ class OverloadCallResolverTests {
             MeaningTree tree = parse(new CppTranslator(), code);
             Callable call = methodCallsNamed(tree, "f").getFirst();
             assertNull(call.getResolvedDeclaration());
-            assertEquals(CallResolutionIssue.AMBIGUOUS, call.getResolutionIssue());
+            assertEquals(CallResolution.Unresolved.AMBIGUOUS, call.getResolution());
             assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "s").getFirst())));
         }
         MeaningTree shared = parse(new CppTranslator(), program.replace(": A", ": virtual A"));
@@ -1112,7 +1111,7 @@ class OverloadCallResolverTests {
         assertEquals("B", ownerName(resolved(methodCallsNamed(shared, "f").getFirst())));
         MeaningTree split = parse(new CppTranslator(), program.replace("virtual A", "A"));
         Callable conflict = methodCallsNamed(split, "f").getFirst();
-        assertEquals(CallResolutionIssue.AMBIGUOUS, conflict.getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.AMBIGUOUS, conflict.getResolution());
         assertNull(conflict.getResolvedDeclaration());
     }
 
@@ -1127,10 +1126,10 @@ class OverloadCallResolverTests {
                 D *d = new D(); int r = d->A::f(); int s = d->B::f(); int t = d->E::f();
                 """);
         List<Callable> calls = methodCallsNamed(tree, "f");
-        assertEquals(CallResolutionIssue.AMBIGUOUS, calls.get(0).getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.AMBIGUOUS, calls.get(0).getResolution());
         assertEquals("A", ownerName(resolved(calls.get(1))));
         assertNull(calls.get(2).getResolvedDeclaration());
-        assertNull(calls.get(2).getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.UNKNOWN, calls.get(2).getResolution());
     }
 
     @Test
@@ -1142,7 +1141,7 @@ class OverloadCallResolverTests {
                 """);
         List<Callable> calls = methodCallsNamed(tree, "f");
         assertEquals("A", ownerName(resolved(calls.getFirst())));
-        assertEquals(CallResolutionIssue.AMBIGUOUS, calls.getLast().getResolutionIssue());
+        assertEquals(CallResolution.Unresolved.AMBIGUOUS, calls.getLast().getResolution());
     }
 
     private static String ownerName(FunctionDeclaration declaration) {

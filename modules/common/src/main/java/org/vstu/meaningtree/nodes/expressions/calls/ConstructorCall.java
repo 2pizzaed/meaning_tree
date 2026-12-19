@@ -1,12 +1,9 @@
 package org.vstu.meaningtree.nodes.expressions.calls;
 
-import org.jetbrains.annotations.Nullable;
-import org.vstu.meaningtree.iterators.utils.NodeReference;
 import org.vstu.meaningtree.iterators.utils.TreeNode;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
-import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
-import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
+import org.vstu.meaningtree.utils.analysis.symbols.CallResolution;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 
 import java.util.ArrayList;
@@ -18,43 +15,17 @@ public class ConstructorCall extends Expression implements Callable {
     @TreeNode protected Type constructorOwner;
     private final boolean isBaseClassCall;
 
-    /**
-     * Декларация, к которой относится вызов; заполняется анализом после построения дерева.
-     * <p>
-     * Служебная обратная ссылка, а не потомок: та же декларация уже присутствует в дереве на
-     * своём месте, поэтому {@code @TreeNode} превратил бы дерево в граф — обход посетил бы её
-     * дважды, а {@code MeaningTree.makeIndex} упал бы на дубликате id. По той же причине поле
-     * не участвует в {@code equals}/{@code hashCode}: тождество вызова определяется его
-     * текстом, а не результатом анализа, иначе одинаковые вызовы перестали бы совпадать
-     * из-за разных исходов разбора.
-     */
-    @NodeReference
-    @Nullable
-    private FunctionDeclaration resolvedDeclaration;
-    private CallResolutionIssue resolutionIssue;
+    /** Результат анализа не участвует в структурном сравнении дерева. */
+    private CallResolution resolution = CallResolution.Unresolved.UNKNOWN;
 
     @Override
-    @Nullable
-    public FunctionDeclaration getResolvedDeclaration() {
-        return resolvedDeclaration;
+    public CallResolution getResolution() {
+        return resolution;
     }
 
     @Override
-    public void setResolvedDeclaration(@Nullable FunctionDeclaration declaration) {
-        this.resolvedDeclaration = declaration;
-        if (declaration != null) resolutionIssue = null;
-    }
-
-    @Override
-    @Nullable
-    public CallResolutionIssue getResolutionIssue() {
-        return resolutionIssue;
-    }
-
-    @Override
-    public void setResolutionIssue(@Nullable CallResolutionIssue issue) {
-        resolutionIssue = issue;
-        if (issue != null) resolvedDeclaration = null;
+    public void setResolution(CallResolution resolution) {
+        this.resolution = Objects.requireNonNull(resolution);
     }
 
     public ConstructorCall(Type constructorOwner, boolean isBaseClassCall, List<Expression> arguments) {
@@ -108,8 +79,7 @@ public class ConstructorCall extends Expression implements Callable {
         obj.arguments = new ArrayList<>(arguments.stream().map(Expression::clone).toList());
         obj.constructorOwner = constructorOwner.clone();
         // Клон — это ещё не разобранный вызов: результат прежнего анализа к нему не относится.
-        obj.resolvedDeclaration = null;
-        obj.resolutionIssue = null;
+        obj.resolution = CallResolution.Unresolved.UNKNOWN;
         return obj;
     }
 

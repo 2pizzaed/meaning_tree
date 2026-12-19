@@ -597,6 +597,7 @@ public class PythonTokenizer extends LanguageTokenizer {
     private void tokenizeCall(FunctionCall call, TokenList result) {
         TokenGroup complexName;
         if (call instanceof MethodCall method) {
+            if (method.getQualifier() != null) throw new UnsupportedViewingException("Qualified base method call is unsupported in Python");
             complexName = tokenizeExtended(new MemberAccess(method.getObject(), (SimpleIdentifier) method.getFunction()), result);
         } else {
             complexName = tokenizeExtended(PythonSpecificFeatures.getFunctionExpression(call), result);

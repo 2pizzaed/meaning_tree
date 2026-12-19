@@ -1456,6 +1456,7 @@ public class PythonViewer extends LanguageViewer {
                 return callsToString(call);
             }
             case MethodCall funcCall -> {
+                if (funcCall.getQualifier() != null) throw new UnsupportedViewingException("Qualified base method call is unsupported in Python");
                 MemberAccess methodAccess = new MemberAccess(funcCall.getObject(), funcCall.getFunctionName());
                 methodAccess.remap(funcCall.getFunctionName());
                 MemberAccess memAcc = parenFiller.process(methodAccess);

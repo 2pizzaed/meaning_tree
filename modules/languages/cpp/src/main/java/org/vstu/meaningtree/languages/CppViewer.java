@@ -443,9 +443,12 @@ public class CppViewer extends LanguageViewer {
         }
         if (!declaration.getParents().isEmpty()) {
             builder.append(" : ");
-            builder.append(declaration.getParents().stream()
-                    .map(parent -> "public " + toString(parent))
-                    .collect(Collectors.joining(", ")));
+            List<String> parents = new ArrayList<>();
+            for (int i = 0; i < declaration.getParents().size(); i++) {
+                parents.add("public " + (declaration.isVirtualParent(i) ? "virtual " : "")
+                        + toString(declaration.getParents().get(i)));
+            }
+            builder.append(String.join(", ", parents));
         }
         return builder.toString();
     }

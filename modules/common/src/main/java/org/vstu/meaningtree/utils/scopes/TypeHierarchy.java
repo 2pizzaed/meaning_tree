@@ -17,17 +17,28 @@ import java.util.*;
 public class TypeHierarchy implements Serializable {
     private final Map<Identifier, UserType> typesByName = new LinkedHashMap<>();
     private final Map<Identifier, Set<Identifier>> parentNames = new LinkedHashMap<>();
+    private final Map<Identifier, Set<Identifier>> virtualParentNames = new LinkedHashMap<>();
 
     public void register(@NotNull UserType type, @NotNull Set<UserType> parents) {
+        register(type, parents, Set.of());
+    }
+
+    public void register(@NotNull UserType type, @NotNull Set<UserType> parents, @NotNull Set<Identifier> virtualParents) {
         Identifier name = type.getQualifiedName();
-        typesByName.put(name, type);
         Set<Identifier> names = new LinkedHashSet<>();
+        parents.forEach(parent -> names.add(parent.getQualifiedName()));
+        if (!names.containsAll(virtualParents)) throw new IllegalArgumentException("Virtual parent must be a direct parent");
+        typesByName.put(name, type);
         for (UserType parent : parents) {
-            names.add(parent.getQualifiedName());
             typesByName.putIfAbsent(parent.getQualifiedName(), parent);
             parentNames.putIfAbsent(parent.getQualifiedName(), new LinkedHashSet<>());
         }
         parentNames.put(name, names);
+        virtualParentNames.put(name, Set.copyOf(virtualParents));
+    }
+
+    public boolean isVirtualParent(UserType type, UserType parent) {
+        return virtualParentNames.getOrDefault(type.getQualifiedName(), Set.of()).contains(parent.getQualifiedName());
     }
 
     public Set<UserType> userTypes() {

@@ -259,14 +259,19 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
             }
 
             var parents = new java.util.LinkedHashSet<UserType>();
+            var virtualParents = new java.util.HashSet<Identifier>();
             for (JsonElement parentElement : item.getAsJsonArray("parents")) {
                 Type parent = resolveScopeType(parentElement.getAsJsonObject());
                 if (!(parent instanceof UserType parentUserType)) {
                     throw new MeaningTreeSerializationException("Scope hierarchy parent is not a user type: " + parentElement);
                 }
                 parents.add(parentUserType);
+                JsonObject parentJson = parentElement.getAsJsonObject();
+                if (parentJson.has("is_virtual") && parentJson.get("is_virtual").getAsBoolean()) {
+                    virtualParents.add(parentUserType.getQualifiedName());
+                }
             }
-            scopeTable.typeHierarchy().register(userType, parents);
+            scopeTable.typeHierarchy().register(userType, parents, virtualParents);
         }
 
         for (JsonObject item : arrayObjects(symbols, "definitions")) {
@@ -1512,19 +1517,25 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                 UserType typeNode = json.has("type_node") && !json.get("type_node").isJsonNull()
                         ? (UserType) deserialize(json.getAsJsonObject("type_node"))
                         : null;
+                ClassDeclaration declaration;
                 if (type.equals("structure_declaration")) {
-                    yield typeNode == null
+                    declaration = typeNode == null
                             ? new StructureDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
                             : StructureDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
-                }
-                if (type.equals("interface_declaration")) {
-                    yield typeNode == null
+                } else if (type.equals("interface_declaration")) {
+                    declaration = typeNode == null
                             ? new InterfaceDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
                             : InterfaceDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
+                } else {
+                    declaration = typeNode == null
+                            ? new ClassDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
+                            : ClassDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
                 }
-                yield typeNode == null
-                        ? new ClassDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
-                        : ClassDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
+                for (int i = 0; i < parents.size(); i++) {
+                    JsonObject parent = json.getAsJsonArray("parents").get(i).getAsJsonObject();
+                    if (parent.has("is_virtual") && parent.get("is_virtual").getAsBoolean()) declaration.setVirtualParent(i, true);
+                }
+                yield declaration;
             }
             case "enum_declaration" -> {
                 List<DeclarationModifier> modifiers = deserializeModifiers(json.getAsJsonArray("modifiers"));

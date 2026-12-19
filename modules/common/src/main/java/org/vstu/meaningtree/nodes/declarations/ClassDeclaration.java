@@ -11,11 +11,14 @@ import org.vstu.meaningtree.nodes.types.user.GenericClass;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.HashSet;
 
 
 public class ClassDeclaration extends Declaration {
     @TreeNode protected Identifier name;
     @TreeNode protected List<Type> parentTypes;
+    private Set<Integer> virtualParents = Set.of();
     @TreeNode protected List<Type> typeParameters; // for generic type
     @TreeNode protected UserType typeNode;
 
@@ -67,6 +70,19 @@ public class ClassDeclaration extends Declaration {
         return parentTypes;
     }
 
+    public boolean isVirtualParent(int index) {
+        Objects.checkIndex(index, parentTypes.size());
+        return virtualParents.contains(index);
+    }
+
+    public void setVirtualParent(int index, boolean virtual) {
+        Objects.checkIndex(index, parentTypes.size());
+        Set<Integer> updated = new HashSet<>(virtualParents);
+        if (virtual) updated.add(index);
+        else updated.remove(index);
+        virtualParents = Set.copyOf(updated);
+    }
+
     public Identifier getName() {
         return name;
     }
@@ -87,12 +103,12 @@ public class ClassDeclaration extends Declaration {
     public boolean equals(Object o) {
         if (!(o instanceof ClassDeclaration nodeInfos)) return false;
         if (!super.equals(o)) return false;
-        return Objects.equals(modifiers, nodeInfos.modifiers) && Objects.equals(name, nodeInfos.name) && Objects.equals(parentTypes, nodeInfos.parentTypes) && Objects.equals(typeParameters, nodeInfos.typeParameters) && Objects.equals(typeNode, nodeInfos.typeNode);
+        return Objects.equals(modifiers, nodeInfos.modifiers) && Objects.equals(name, nodeInfos.name) && Objects.equals(parentTypes, nodeInfos.parentTypes) && Objects.equals(typeParameters, nodeInfos.typeParameters) && Objects.equals(typeNode, nodeInfos.typeNode) && virtualParents.equals(nodeInfos.virtualParents);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), modifiersHashCode(), name, parentTypes, typeParameters, typeNode);
+        return Objects.hash(super.hashCode(), modifiersHashCode(), name, parentTypes, typeParameters, typeNode, virtualParents);
     }
 
     public ClassDeclaration clone() {

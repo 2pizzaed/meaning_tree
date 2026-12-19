@@ -321,7 +321,9 @@ public class JsonSerializer implements Serializer<JsonObject> {
 
             JsonArray parents = new JsonArray();
             for (var parent : entry.getValue()) {
-                parents.add(serialize(parent));
+                JsonObject serialized = serialize(parent);
+                if (scopeTable.typeHierarchy().isVirtualParent(entry.getKey(), parent)) serialized.addProperty("is_virtual", true);
+                parents.add(serialized);
             }
             item.add("parents", parents);
             hierarchy.add(item);
@@ -2592,7 +2594,11 @@ public class JsonSerializer implements Serializer<JsonObject> {
         json.add("modifiers", targets);
         json.add("name", serialize(decl.getName()));
         JsonArray parTypes = new JsonArray();
-        for (var t : decl.getParents()) parTypes.add(serialize(t));
+        for (int i = 0; i < decl.getParents().size(); i++) {
+            JsonObject parent = serialize(decl.getParents().get(i));
+            if (decl.isVirtualParent(i)) parent.addProperty("is_virtual", true);
+            parTypes.add(parent);
+        }
         json.add("parents", parTypes);
         JsonArray genTypes = new JsonArray();
         for (var t : decl.getTypeParameters()) genTypes.add(serialize(t));

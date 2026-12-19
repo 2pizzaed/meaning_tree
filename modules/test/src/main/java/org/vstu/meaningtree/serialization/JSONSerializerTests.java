@@ -986,6 +986,34 @@ public class JSONSerializerTests {
         }
     }
 
+    @Test
+    void virtualInheritanceIsStoredOnIndividualParentEdges() {
+        var translator = new CppTranslator(CONFIG);
+        MeaningTree tree = translator.getMeaningTree("""
+                struct A {}; struct B {}; struct C {};
+                struct D : public virtual A, virtual public B, C {};
+                struct E : A {};
+                """);
+        var serializer = new JsonSerializer();
+        JsonObject json = serializer.serialize(tree);
+        JsonDeserializer deserializer = new JsonDeserializer();
+        MeaningTree restored = deserializer.deserializeTree(json);
+        assertEquals(json, serializer.serialize(restored));
+        var classes = nodesOf(restored, ClassDeclaration.class);
+        ClassDeclaration d = classes.stream().filter(c -> c.getName().toString().equals("D")).findFirst().orElseThrow();
+        ClassDeclaration e = classes.stream().filter(c -> c.getName().toString().equals("E")).findFirst().orElseThrow();
+        assertTrue(d.isVirtualParent(0));
+        assertTrue(d.isVirtualParent(1));
+        assertFalse(d.isVirtualParent(2));
+        assertFalse(e.isVirtualParent(0));
+        assertEquals(d, d.clone());
+        assertTrue(translator.getCode(restored).contains("public virtual A, public virtual B, public C"));
+        var scope = deserializer.deserializeScopeTable(serializer.serialize(translator.getParseScopeTable()));
+        var hierarchy = scope.typeHierarchy();
+        assertTrue(hierarchy.isVirtualParent(d.getTypeNode(), (UserType) d.getParents().getFirst()));
+        assertFalse(hierarchy.isVirtualParent(e.getTypeNode(), (UserType) e.getParents().getFirst()));
+    }
+
     private static void collectEstimates(JsonElement element, List<JsonObject> out) {
         if (element instanceof JsonObject object) {
             if (object.has("value_estimate")) {

@@ -88,6 +88,7 @@ import org.vstu.meaningtree.utils.scopes.AllocationResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -578,7 +579,8 @@ public class CppParser extends LanguageParser {
                 }
             }
         }
-        List<Type> parents = fromBaseClasses(baseClassClause);
+        Set<Integer> virtualParents = new HashSet<>();
+        List<Type> parents = fromBaseClasses(baseClassClause, virtualParents);
         Identifier qualifiedName = qualifiedClassName(node, className);
         // class A final : public B — от класса нельзя наследоваться
         List<DeclarationModifier> classModifiers = hasVirtualSpecifier(node, "final")
@@ -589,6 +591,7 @@ public class CppParser extends LanguageParser {
                         new Structure(qualifiedName), parents.toArray(Type[]::new))
                 : ClassDeclaration.withTypeNode(classModifiers, className, List.of(),
                         new Class(qualifiedName), parents.toArray(Type[]::new));
+        virtualParents.forEach(index -> declaration.setVirtualParent(index, true));
 
         TSNode body = node.getChildByFieldName("body");
         List<Node> members = new ArrayList<>();
@@ -629,6 +632,7 @@ public class CppParser extends LanguageParser {
         if (!isStructure && isSemanticInterface(declaration, members)) {
             InterfaceDeclaration interfaceDeclaration = new InterfaceDeclaration(
                     declaration.getModifiers(), declaration.getName(), parents.toArray(Type[]::new));
+            virtualParents.forEach(index -> interfaceDeclaration.setVirtualParent(index, true));
             interfaceDeclaration.remap(declaration);
             for (Node member : members) {
                 MethodDeclaration method = member instanceof MethodDeclaration declarationMember
@@ -720,16 +724,21 @@ public class CppParser extends LanguageParser {
         return new QualifiedIdentifier(qualified, (SimpleIdentifier) bareName.freshClone());
     }
 
-    private List<Type> fromBaseClasses(TSNode node) {
+    private List<Type> fromBaseClasses(TSNode node, Set<Integer> virtualParents) {
         if (node.isNull()) {
             return List.of();
         }
 
         List<Type> parents = new ArrayList<>();
-        for (int i = 0; i < getNamedChildCountWithoutExtras(node); i++) {
-            TSNode child = getNamedChildWithoutExtras(node, i);
-            if (!child.getType().equals("access_specifier")) {
+        boolean virtual = false;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            TSNode child = node.getChild(i);
+            if (child.getType().equals("virtual")) {
+                virtual = true;
+            } else if (child.isNamed() && !child.isExtra() && !child.getType().equals("access_specifier")) {
+                if (virtual) virtualParents.add(parents.size());
                 parents.add(fromType(child));
+                virtual = false;
             }
         }
         return parents;

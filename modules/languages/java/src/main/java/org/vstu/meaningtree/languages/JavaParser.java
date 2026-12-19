@@ -702,6 +702,13 @@ public class JavaParser extends LanguageParser {
             return new FunctionCall(methodName, arguments);
         }
 
+        for (int i = 0; i < methodInvocation.getNamedChildCount(); i++) {
+            TSNode child = methodInvocation.getNamedChild(i);
+            if (child.getType().equals("super") && !child.equals(objectNode)) {
+                return new MethodCall((Expression) parseTSNode(child), fromIdentifierTSNode(objectNode),
+                        (SimpleIdentifier) methodName, arguments);
+            }
+        }
         Expression object = (Expression) parseTSNode(objectNode);
         return new MethodCall(object, (SimpleIdentifier) methodName, arguments);
     }

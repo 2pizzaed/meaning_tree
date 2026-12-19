@@ -964,6 +964,23 @@ class OverloadCallResolverTests {
         assertEquals(CallResolutionIssue.AMBIGUOUS, call.getResolutionIssue());
     }
 
+    @Test
+    void javaQualifiedSuperSelectsNamedInterface() {
+        JavaTranslator translator = new JavaTranslator();
+        MeaningTree tree = parse(translator, """
+                interface I { default int f() { return 1; } }
+                interface J { default int f() { return 2; } }
+                class A implements I, J { public int f() { return I.super.f(); } }
+                """);
+        MethodCall call = (MethodCall) methodCallsNamed(tree, "f").getFirst();
+        assertInstanceOf(SuperClassReference.class, call.getObject());
+        assertEquals("I", call.getQualifier().toString());
+        assertEquals("I", ownerName(resolved(call)));
+        assertTrue(translator.getCode(tree).contains("I.super.f()"));
+        assertNotNull(new org.vstu.meaningtree.languages.SourceMapGenerator(translator).process(tree)
+                .bytePositions().get(call.getQualifier().getId()));
+    }
+
     private static String ownerName(FunctionDeclaration declaration) {
         return ((MethodDeclaration) declaration).getOwner().getName().toString();
     }

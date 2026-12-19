@@ -37,6 +37,21 @@ public final class JavaOverloadSemantics implements OverloadSemantics {
                 .map(parent -> findMethods(scope, parent, name)).orElseGet(MethodSearchResult::empty);
     }
 
+    @Override
+    public MethodSearchResult findQualifiedMethods(ScopeTable scope, UserType receiver, UserType qualifier,
+                                                     SimpleIdentifier name, boolean superReceiver) {
+        if (!superReceiver) return MethodSearchResult.empty();
+        TypeHierarchy hierarchy = scope.typeHierarchy();
+        var parents = hierarchy.directParents(receiver);
+        boolean directInterface = parents.stream().anyMatch(p -> p instanceof Interface && p.hasSameName(qualifier));
+        boolean redundant = parents.stream().anyMatch(p -> !p.hasSameName(qualifier) && hierarchy.isSubtypeOf(p, qualifier));
+        if (!directInterface || redundant) return MethodSearchResult.empty();
+        return new MethodSearchResult(findMethods(scope, qualifier, name).methods().stream()
+                .filter(m -> !m.getModifiers().contains(DeclarationModifier.ABSTRACT)
+                        && !m.getModifiers().contains(DeclarationModifier.STATIC)
+                        && !m.getModifiers().contains(DeclarationModifier.PRIVATE)).toList());
+    }
+
     private boolean preferred(FunctionDeclaration other, FunctionDeclaration candidate, TypeHierarchy hierarchy) {
         if (!(other instanceof MethodDeclaration better) || !(candidate instanceof MethodDeclaration worse)
                 || better.getOwner() == null || worse.getOwner() == null) return false;

@@ -25,6 +25,7 @@ import org.vstu.meaningtree.nodes.expressions.bitwise.*;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.comparison.*;
 import org.vstu.meaningtree.nodes.expressions.identifiers.QualifiedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
@@ -993,6 +994,12 @@ public class JavaViewer extends LanguageViewer {
 
     private String toStringMethodCall(MethodCall methodCall) {
         String object = toString(methodCall.getObject());
+        if (methodCall.getQualifier() != null) {
+            if (!(methodCall.getObject() instanceof SuperClassReference)) {
+                throw new UnsupportedViewingException("Java supports qualified method calls only through interface super");
+            }
+            object = toString(methodCall.getQualifier()) + "." + object;
+        }
         String methodName = toString(methodCall.getFunctionName());
 
         String arguments = methodCall

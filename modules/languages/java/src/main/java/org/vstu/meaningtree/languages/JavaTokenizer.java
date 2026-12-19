@@ -14,6 +14,7 @@ import org.vstu.meaningtree.nodes.expressions.UnaryExpression;
 import org.vstu.meaningtree.nodes.expressions.bitwise.*;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.expressions.comparison.*;
 import org.vstu.meaningtree.nodes.expressions.identifiers.QualifiedIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.ScopedIdentifier;
@@ -576,8 +577,16 @@ public class JavaTokenizer extends LanguageTokenizer {
         OperatorToken tok = getOperatorByTokenName("CALL_(");
         tok.additionalOpType = call instanceof MethodCall ? OperatorType.METHOD_CALL : OperatorType.OTHER;
         if (call instanceof MethodCall method) {
-            complexName = tokenizeExtended(method.getObject(), result);
-            tok = tok.clone("." + ((SimpleIdentifier)method.getFunctionName()).getName() + "(");
+            if (method.getQualifier() != null) {
+                if (!(method.getObject() instanceof SuperClassReference)) {
+                    throw new UnsupportedViewingException("Java supports qualified method calls only through interface super");
+                }
+                complexName = tokenizeExtended(method.getQualifier(), result);
+                tok = tok.clone(".super." + method.getFunctionName().getName() + "(");
+            } else {
+                complexName = tokenizeExtended(method.getObject(), result);
+                tok = tok.clone("." + method.getFunctionName().getName() + "(");
+            }
         } else {
             if (!(call.getFunction() instanceof SimpleIdentifier)) {
                 throw new UnsupportedParsingException("This language supports only simple identifier as function name");

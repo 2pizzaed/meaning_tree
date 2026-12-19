@@ -619,10 +619,14 @@ public class CppTokenizer extends LanguageTokenizer {
         OperatorToken tok = getOperatorByTokenName("CALL_(");
         tok.additionalOpType = call instanceof MethodCall ? OperatorType.METHOD_CALL : OperatorType.OTHER;
         if (call instanceof MethodCall method) {
-            complexName = tokenizeExtended(method.getObject(), result);
-            String access = method instanceof PointerMethodCall ? "->" : ".";
             String qualifier = method.getQualifier() == null ? "" : viewer.toString(method.getQualifier()) + "::";
-            tok = tok.clone(access + qualifier + method.getFunctionName().getName() + "(");
+            if (method.getQualifier() != null && method.getObject() instanceof org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference) {
+                result.add(new Token(qualifier + method.getFunctionName().getName(), TokenType.CALLABLE_IDENTIFIER));
+            } else {
+                complexName = tokenizeExtended(method.getObject(), result);
+                String access = method instanceof PointerMethodCall ? "->" : ".";
+                tok = tok.clone(access + qualifier + method.getFunctionName().getName() + "(");
+            }
         } else {
             Expression finalExpr = detectIOCommand(call);
             if (finalExpr.uniquenessEquals(call) && !(call.getFunction() instanceof SimpleIdentifier)) {

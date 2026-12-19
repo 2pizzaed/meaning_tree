@@ -110,6 +110,17 @@ class CppReferenceToPointerTests {
     }
 
     @Test
+    void qualifiedMethodCallThroughReferenceKeepsQualifier() {
+        String generated = translate("""
+                struct A { int get() { return 1; } };
+                struct B : A {};
+                int use(B& b) { return b.A::get(); }
+                """, cpp(true));
+
+        assertTrue(generated.contains("return b->A::get();"), generated);
+    }
+
+    @Test
     void referenceReturnTypeBecomesPointer() {
         String generated = translate("int& pick(int& x, int& y) { return x; }", cpp(true));
 

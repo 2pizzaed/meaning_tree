@@ -73,7 +73,7 @@ import org.vstu.meaningtree.utils.analysis.imports.PythonLibraryImportRegistry;
 import org.vstu.meaningtree.utils.analysis.types.PythonTypeConversionSemantics;
 import org.vstu.meaningtree.utils.analysis.types.SimpleTypeInferrer;
 import org.vstu.meaningtree.utils.modules.ImportPathConverter;
-import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
+import org.vstu.meaningtree.utils.analysis.types.PythonOverloadSemantics;
 import org.vstu.meaningtree.utils.hooks.HookOrder;
 import org.vstu.meaningtree.utils.hooks.HookPhase;
 import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
@@ -124,7 +124,7 @@ public class PythonParser extends LanguageParser {
     private static final LanguageBehavior BEHAVIOR = LanguageBehavior.defaults()
             .withScopePolicy(ScopePolicy.definitionScoped())
             .withAssignmentBinding(AssignmentBinding.LOCAL)
-            .withOverloadSemantics(OverloadSemantics.shadowing())
+            .withOverloadSemantics(new PythonOverloadSemantics())
             .withTypeConversionSemantics(new PythonTypeConversionSemantics())
             .withLoopVariableRebound(true);
 

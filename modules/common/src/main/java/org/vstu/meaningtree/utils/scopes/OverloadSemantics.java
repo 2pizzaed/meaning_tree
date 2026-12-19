@@ -13,6 +13,7 @@ import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.declarations.ObjectConstructorDeclaration;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
@@ -117,6 +118,30 @@ public interface OverloadSemantics {
      */
     default boolean constructorsInherited() {
         return false;
+    }
+
+    default MethodSearchResult findConstructors(ScopeTable scope, UserType type) {
+        Set<Identifier> visited = new HashSet<>();
+        List<UserType> level = List.of(type);
+        while (!level.isEmpty()) {
+            List<FunctionDeclaration> result = new ArrayList<>();
+            List<UserType> next = new ArrayList<>();
+            for (UserType current : level) {
+                if (visited.add(current.getQualifiedName())) {
+                    scope.findMembers(current).stream()
+                            .filter(ObjectConstructorDeclaration.class::isInstance)
+                            .forEach(result::add);
+                    next.addAll(scope.typeHierarchy().directParents(current));
+                }
+            }
+            if (!result.isEmpty() || !constructorsInherited()) return new MethodSearchResult(result);
+            level = next;
+        }
+        return MethodSearchResult.empty();
+    }
+
+    default MethodSearchResult findSuperConstructors(ScopeTable scope, UserType enclosing, Type owner) {
+        return owner instanceof UserType user ? findConstructors(scope, user) : MethodSearchResult.empty();
     }
 
     /**

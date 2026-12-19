@@ -852,6 +852,78 @@ class OverloadCallResolverTests {
         return calls;
     }
 
+    @Test
+    void pythonC3RespectsParentOrderAndTransitivePrecedence() {
+        String program = """
+                class A:
+                    def f(self):
+                        return 1
+                class B(A):
+                    def f(self):
+                        return super().f()
+                class C(A):
+                    def f(self):
+                        return 3
+                class D(B, C):
+                    pass
+                r = D().f()
+                """;
+        MeaningTree tree = parse(new PythonTranslator(), program);
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        assertEquals(CallResolutionIssue.RECEIVER_DEPENDENT, calls.getFirst().getResolutionIssue());
+        assertNull(calls.getFirst().getResolvedDeclaration());
+        assertEquals("B", ownerName(resolved(calls.getLast())));
+        MeaningTree reversed = parse(new PythonTranslator(), program.replace("D(B, C)", "D(C, B)"));
+        assertEquals("C", ownerName(resolved(methodCallsNamed(reversed, "f").getLast())));
+        assertEquals("A", ownerName(resolved(methodCallsNamed(reversed, "f").getFirst())));
+    }
+
+    @Test
+    void pythonC3LooksPastFirstParentAndInheritsConstructorInMroOrder() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                    def __init__(self):
+                        pass
+                class B(A):
+                    pass
+                class C(A):
+                    def f(self):
+                        return 2
+                    def __init__(self):
+                        pass
+                class D(B, C):
+                    pass
+                d = D()
+                r = d.f()
+                """);
+        assertEquals("C", ownerName(resolved(constructorCalls(tree).getLast())));
+        assertEquals("C", ownerName(resolved(methodCallsNamed(tree, "f").getLast())));
+    }
+
+    @Test
+    void pythonC3RejectsInconsistentOrder() {
+        MeaningTree tree = parse(new PythonTranslator(), """
+                class A:
+                    def f(self):
+                        return 1
+                class B:
+                    def f(self):
+                        return 2
+                class X(A, B):
+                    pass
+                class Y(B, A):
+                    pass
+                class Z(X, Y):
+                    pass
+                r = Z().f()
+                """);
+        Callable call = methodCallsNamed(tree, "f").getLast();
+        assertNull(call.getResolvedDeclaration());
+        assertNull(call.getResolutionIssue());
+    }
+
     private static String ownerName(FunctionDeclaration declaration) {
         return ((MethodDeclaration) declaration).getOwner().getName().toString();
     }

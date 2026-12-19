@@ -320,10 +320,13 @@ public final class OverloadCallResolver {
 
         Node call = info.node();
         if (call instanceof ConstructorCall constructorCall) {
-            return new MethodSearchResult(constructorsOf(constructorCall.getOwner()));
+            UserType enclosing = enclosingClassType(info);
+            return constructorCall.isBaseClassCall() && enclosing != null
+                    ? semantics.findSuperConstructors(scope, enclosing, constructorCall.getOwner())
+                    : constructorsOf(constructorCall.getOwner());
         }
         if (call instanceof ObjectNewExpression newExpression) {
-            return new MethodSearchResult(constructorsOf(newExpression.getType()));
+            return constructorsOf(newExpression.getType());
         }
         if (call instanceof MethodCall methodCall) {
             Receiver receiver = receiver(info, methodCall.getObject());
@@ -427,29 +430,8 @@ public final class OverloadCallResolver {
      * ближайшего уровня предков, где они есть.
      */
     @NotNull
-    private List<FunctionDeclaration> constructorsOf(@Nullable Type owner) {
-        if (!(owner instanceof UserType userType)) {
-            return List.of();
-        }
-        Set<Identifier> visited = new HashSet<>();
-        List<UserType> level = List.of(userType);
-        while (!level.isEmpty()) {
-            List<FunctionDeclaration> result = new ArrayList<>();
-            List<UserType> next = new ArrayList<>();
-            for (UserType type : level) {
-                if (visited.add(type.getQualifiedName())) {
-                    scope.findMembers(type).stream()
-                            .filter(ObjectConstructorDeclaration.class::isInstance)
-                            .forEach(result::add);
-                    next.addAll(scope.typeHierarchy().directParents(type));
-                }
-            }
-            if (!result.isEmpty() || !semantics.constructorsInherited()) {
-                return result;
-            }
-            level = next;
-        }
-        return List.of();
+    private MethodSearchResult constructorsOf(@Nullable Type owner) {
+        return owner instanceof UserType user ? semantics.findConstructors(scope, user) : MethodSearchResult.empty();
     }
 
     private void indexCallables() {

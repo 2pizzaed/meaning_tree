@@ -5076,3 +5076,38 @@ group[forceCompoundBodies=true]: ForceCompoundBodies
                 s = 1
             else:
                 s = 2
+
+
+group: QualifiedInheritance
+    case: VirtualBaseSpecifiers
+        main c++:
+            struct A {};
+            struct B {};
+            struct D : virtual public A, public virtual B {};
+
+        c++:
+            struct A
+            {
+            };
+            struct B
+            {
+            };
+            struct D : public virtual A, public virtual B
+            {
+            };
+
+    case: QualifiedCppMethodCalls
+        main c++:
+            d->C::f();
+            d.C::f();
+
+        c++:
+            d->C::f();
+            d.C::f();
+
+    case: QualifiedJavaSuperMethodCall
+        main java:
+            I.super.f();
+
+        java:
+            I.super.f();

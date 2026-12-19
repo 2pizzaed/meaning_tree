@@ -14,6 +14,7 @@ import org.vstu.meaningtree.languages.utils.Tab;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.PropertyAccessor;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
@@ -157,6 +158,7 @@ public class PythonViewer extends LanguageViewer {
         registerTabRenderer(CaseBlock.class, this::caseBlockToString);
         registerTabRenderer(MethodDefinition.class, (node, tab) -> functionToString(node, tab));
         registerRenderer(PropertyAccessor.class, this::propertyAccessorToString);
+        registerRenderer(InheritanceSpecifier.class, specifier -> toString(specifier.getParentType()));
         registerTabRenderer(GeneratorDefinition.class, this::generatorToString);
         registerTabRenderer(FunctionDefinition.class, (node, tab) -> functionToString(node, tab));
         registerTabRenderer(ObjectConstructorDefinition.class, this::objectConstructorToString);
@@ -478,8 +480,8 @@ public class PythonViewer extends LanguageViewer {
      */
     private String iteratorToString(IteratorDefinition def, Tab tab) {
         ClassDeclaration decl = def.getDeclaration();
-        List<Type> parents = decl.getParents().stream()
-                .filter(parent -> !isIteratorInterface(parent))
+        List<InheritanceSpecifier> parents = decl.getInheritanceSpecifiers().stream()
+                .filter(specifier -> !isIteratorInterface(specifier.getParentType()))
                 .toList();
 
         StringBuilder builder = new StringBuilder();
@@ -487,7 +489,7 @@ public class PythonViewer extends LanguageViewer {
             builder.append("class %s:\n".formatted(toString(decl.getName())));
         } else {
             builder.append("class %s(%s):\n".formatted(toString(decl.getName()),
-                    String.join(", ", parents.stream().map(this::typeToString).toList())));
+                    String.join(", ", parents.stream().map(this::toString).toList())));
         }
         builder.append(toString(def.getBody(), tab));
 
@@ -511,10 +513,10 @@ public class PythonViewer extends LanguageViewer {
     private String classToString(ClassDefinition def, Tab tab) {
         StringBuilder builder = new StringBuilder();
         ClassDeclaration decl = (ClassDeclaration) def.getDeclaration();
-        if (decl.getParents().isEmpty()) {
+        if (decl.getInheritanceSpecifiers().isEmpty()) {
             builder.append(String.format("class %s:\n", toString(decl.getName())));
         } else {
-            builder.append(String.format("class %s(%s):\n", toString(decl.getName()), String.join(", ", decl.getParents().stream().map(this::typeToString).toList().toArray(new String[0]))));
+            builder.append(String.format("class %s(%s):\n", toString(decl.getName()), String.join(", ", decl.getInheritanceSpecifiers().stream().map(this::toString).toList())));
         }
         builder.append(toString(def.getBody(), tab));
         return builder.toString();

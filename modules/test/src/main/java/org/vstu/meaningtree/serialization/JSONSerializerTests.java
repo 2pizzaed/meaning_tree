@@ -22,6 +22,7 @@ import org.vstu.meaningtree.nodes.declarations.FieldDeclaration;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.PropertyAccessor;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.definitions.FunctionDefinition;
@@ -1002,16 +1003,56 @@ public class JSONSerializerTests {
         var classes = nodesOf(restored, ClassDeclaration.class);
         ClassDeclaration d = classes.stream().filter(c -> c.getName().toString().equals("D")).findFirst().orElseThrow();
         ClassDeclaration e = classes.stream().filter(c -> c.getName().toString().equals("E")).findFirst().orElseThrow();
-        assertTrue(d.isVirtualParent(0));
-        assertTrue(d.isVirtualParent(1));
-        assertFalse(d.isVirtualParent(2));
-        assertFalse(e.isVirtualParent(0));
+        assertTrue(d.getInheritanceSpecifiers().get(0).isVirtualBase());
+        assertTrue(d.getInheritanceSpecifiers().get(1).isVirtualBase());
+        assertFalse(d.getInheritanceSpecifiers().get(2).isVirtualBase());
+        assertFalse(e.getInheritanceSpecifiers().getFirst().isVirtualBase());
+        assertSame(d.getParents().getFirst(), d.getInheritanceSpecifiers().getFirst().getParentType());
         assertEquals(d, d.clone());
+        assertNotSame(d.getInheritanceSpecifiers().getFirst(), d.clone().getInheritanceSpecifiers().getFirst());
+        assertNotSame(d.getParents().getFirst(), d.clone().getParents().getFirst());
+        assertEquals(4, nodesOf(restored, InheritanceSpecifier.class).size());
+        JsonArray parentJson = serializer.serialize(d).getAsJsonArray("parents");
+        assertEquals("inheritance_specifier", parentJson.get(0).getAsJsonObject().get("type").getAsString());
+        assertTrue(parentJson.get(0).getAsJsonObject().get("is_virtual").getAsBoolean());
+        assertFalse(parentJson.get(2).getAsJsonObject().has("is_virtual"));
+        assertEquals(d.getParents().getFirst().getId(), parentJson.get(0).getAsJsonObject().getAsJsonObject("parent_type").get("id").getAsLong());
         assertTrue(translator.getCode(restored).contains("public virtual A, public virtual B, public C"));
         var scope = deserializer.deserializeScopeTable(serializer.serialize(translator.getParseScopeTable()));
         var hierarchy = scope.typeHierarchy();
         assertTrue(hierarchy.isVirtualParent(d.getTypeNode(), (UserType) d.getParents().getFirst()));
         assertFalse(hierarchy.isVirtualParent(e.getTypeNode(), (UserType) e.getParents().getFirst()));
+    }
+
+    @Test
+    void legacyInheritanceJsonKeepsTypeIdsAndCreatesUniqueSpecifierIds() {
+        var translator = new CppTranslator(CONFIG);
+        MeaningTree tree = translator.getMeaningTree("struct A {}; struct B {}; struct D : virtual A, B {};");
+        ClassDeclaration declaration = nodesOf(tree, ClassDeclaration.class).getLast();
+        var serializer = new JsonSerializer();
+        JsonObject json = serializer.serialize(declaration);
+        JsonArray oldParents = new JsonArray();
+        for (JsonElement element : json.getAsJsonArray("parents")) {
+            JsonObject specifier = element.getAsJsonObject();
+            JsonObject parent = specifier.getAsJsonObject("parent_type");
+            if (specifier.has("is_virtual")) parent.add("is_virtual", specifier.get("is_virtual"));
+            oldParents.add(parent);
+        }
+        json.add("parents", oldParents);
+        long futureId = declaration.getId() + 1_000_000;
+        json.getAsJsonObject("type_node").addProperty("id", futureId);
+        ClassDeclaration restored = (ClassDeclaration) new JsonDeserializer().deserialize(json);
+        assertTrue(restored.getInheritanceSpecifiers().getFirst().isVirtualBase());
+        assertFalse(restored.getInheritanceSpecifiers().getLast().isVirtualBase());
+        assertTrue(restored.getInheritanceSpecifiers().stream().allMatch(specifier -> specifier.getId() > futureId));
+        assertEquals(declaration.getParents().stream().map(Node::getId).toList(),
+                restored.getParents().stream().map(Node::getId).toList());
+        assertDoesNotThrow(new MeaningTree(restored)::iterate);
+        var reordered = new org.vstu.meaningtree.nodes.declarations.StructureDeclaration(List.of(),
+                new SimpleIdentifier("Reordered"), List.of(), restored.getInheritanceSpecifiers().reversed());
+        assertTrue(translator.getCode(reordered).contains("public B, public virtual A"));
+        JsonObject upgraded = serializer.serialize(restored);
+        assertEquals(upgraded, serializer.serialize(new JsonDeserializer().deserialize(upgraded)));
     }
 
     private static void collectEstimates(JsonElement element, List<JsonObject> out) {

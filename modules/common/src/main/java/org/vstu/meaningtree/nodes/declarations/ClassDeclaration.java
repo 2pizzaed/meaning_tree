@@ -3,22 +3,21 @@ package org.vstu.meaningtree.nodes.declarations;
 import org.vstu.meaningtree.iterators.utils.TreeNode;
 import org.vstu.meaningtree.nodes.Declaration;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.user.Class;
 import org.vstu.meaningtree.nodes.types.user.GenericClass;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.HashSet;
 
 
 public class ClassDeclaration extends Declaration {
     @TreeNode protected Identifier name;
-    @TreeNode protected List<Type> parentTypes;
-    private Set<Integer> virtualParents = Set.of();
+    @TreeNode private List<InheritanceSpecifier> parents;
     @TreeNode protected List<Type> typeParameters; // for generic type
     @TreeNode protected UserType typeNode;
 
@@ -27,6 +26,11 @@ public class ClassDeclaration extends Declaration {
     }
 
     public ClassDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters, Type ... parents) {
+        this(modifiers, name, typeParameters, inheritanceSpecifiers(parents));
+    }
+
+    public ClassDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters,
+                            List<InheritanceSpecifier> parents) {
         this(modifiers, name, typeParameters,
                 typeParameters.isEmpty()
                         ? new Class((Identifier) name.freshClone())
@@ -39,11 +43,20 @@ public class ClassDeclaration extends Declaration {
                                List<Type> typeParameters,
                                UserType typeNode,
                                Type ... parents) {
+        this(modifiers, name, typeParameters, typeNode, inheritanceSpecifiers(parents));
+    }
+
+    protected ClassDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters,
+                               UserType typeNode, List<InheritanceSpecifier> parents) {
         this.modifiers = List.copyOf(modifiers);
         this.name = name;
         this.typeParameters = List.copyOf(typeParameters);
         this.typeNode = typeNode;
-        parentTypes = List.of(parents);
+        this.parents = List.copyOf(parents);
+    }
+
+    protected static List<InheritanceSpecifier> inheritanceSpecifiers(Type... parents) {
+        return Arrays.stream(parents).map(InheritanceSpecifier::new).toList();
     }
 
     public static ClassDeclaration withTypeNode(List<DeclarationModifier> modifiers,
@@ -51,6 +64,12 @@ public class ClassDeclaration extends Declaration {
                                                 List<Type> typeParameters,
                                                 UserType typeNode,
                                                 Type ... parents) {
+        return new ClassDeclaration(modifiers, name, typeParameters, typeNode, parents);
+    }
+
+    public static ClassDeclaration withTypeNode(List<DeclarationModifier> modifiers, Identifier name,
+                                               List<Type> typeParameters, UserType typeNode,
+                                               List<InheritanceSpecifier> parents) {
         return new ClassDeclaration(modifiers, name, typeParameters, typeNode, parents);
     }
 
@@ -67,20 +86,11 @@ public class ClassDeclaration extends Declaration {
     }
 
     public List<Type> getParents() {
-        return parentTypes;
+        return parents.stream().map(InheritanceSpecifier::getParentType).toList();
     }
 
-    public boolean isVirtualParent(int index) {
-        Objects.checkIndex(index, parentTypes.size());
-        return virtualParents.contains(index);
-    }
-
-    public void setVirtualParent(int index, boolean virtual) {
-        Objects.checkIndex(index, parentTypes.size());
-        Set<Integer> updated = new HashSet<>(virtualParents);
-        if (virtual) updated.add(index);
-        else updated.remove(index);
-        virtualParents = Set.copyOf(updated);
+    public List<InheritanceSpecifier> getInheritanceSpecifiers() {
+        return List.copyOf(parents);
     }
 
     public Identifier getName() {
@@ -103,12 +113,12 @@ public class ClassDeclaration extends Declaration {
     public boolean equals(Object o) {
         if (!(o instanceof ClassDeclaration nodeInfos)) return false;
         if (!super.equals(o)) return false;
-        return Objects.equals(modifiers, nodeInfos.modifiers) && Objects.equals(name, nodeInfos.name) && Objects.equals(parentTypes, nodeInfos.parentTypes) && Objects.equals(typeParameters, nodeInfos.typeParameters) && Objects.equals(typeNode, nodeInfos.typeNode) && virtualParents.equals(nodeInfos.virtualParents);
+        return Objects.equals(modifiers, nodeInfos.modifiers) && Objects.equals(name, nodeInfos.name) && Objects.equals(parents, nodeInfos.parents) && Objects.equals(typeParameters, nodeInfos.typeParameters) && Objects.equals(typeNode, nodeInfos.typeNode);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), modifiersHashCode(), name, parentTypes, typeParameters, typeNode, virtualParents);
+        return Objects.hash(super.hashCode(), modifiersHashCode(), name, parents, typeParameters, typeNode);
     }
 
     public ClassDeclaration clone() {
@@ -116,7 +126,7 @@ public class ClassDeclaration extends Declaration {
         clone.modifiers = List.copyOf(modifiers);
         clone.name = name.clone();
         clone.typeParameters = typeParameters.stream().map(Type::clone).toList();
-        clone.parentTypes = parentTypes.stream().map(Type::clone).toList();
+        clone.parents = parents.stream().map(InheritanceSpecifier::clone).toList();
         clone.typeNode = typeNode.clone();
         return clone;
     }

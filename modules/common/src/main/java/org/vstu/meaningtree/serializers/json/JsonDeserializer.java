@@ -12,6 +12,7 @@ import org.vstu.meaningtree.iterators.utils.NodeIterable;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.PropertyAccessor;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
@@ -109,7 +110,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
     private final Map<Callable, Long> pendingResolvedDeclarations = new LinkedHashMap<>();
     private int deserializeDepth = 0;
     private JsonObject serializedRoot;
-    private boolean legacyEnumIdsReserved;
+    private boolean legacyNodeIdsReserved;
 
     public JsonDeserializer() {
         try {
@@ -258,20 +259,16 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                 throw new MeaningTreeSerializationException("Scope hierarchy item is not a user type: " + item);
             }
 
-            var parents = new java.util.LinkedHashSet<UserType>();
-            var virtualParents = new java.util.HashSet<Identifier>();
+            var parents = new java.util.LinkedHashMap<UserType, Boolean>();
             for (JsonElement parentElement : item.getAsJsonArray("parents")) {
                 Type parent = resolveScopeType(parentElement.getAsJsonObject());
                 if (!(parent instanceof UserType parentUserType)) {
                     throw new MeaningTreeSerializationException("Scope hierarchy parent is not a user type: " + parentElement);
                 }
-                parents.add(parentUserType);
                 JsonObject parentJson = parentElement.getAsJsonObject();
-                if (parentJson.has("is_virtual") && parentJson.get("is_virtual").getAsBoolean()) {
-                    virtualParents.add(parentUserType.getQualifiedName());
-                }
+                parents.put(parentUserType, parentJson.has("is_virtual") && parentJson.get("is_virtual").getAsBoolean());
             }
-            scopeTable.typeHierarchy().register(userType, parents, virtualParents);
+            scopeTable.typeHierarchy().register(userType, parents);
         }
 
         for (JsonObject item : arrayObjects(symbols, "definitions")) {
@@ -587,7 +584,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
 
         if (deserializeDepth == 0) {
             serializedRoot = json;
-            legacyEnumIdsReserved = false;
+            legacyNodeIdsReserved = false;
         }
         deserializeDepth++;
         try {
@@ -1497,14 +1494,24 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                 List<Expression> args = deserializeExpressionList(json.getAsJsonArray("arguments"));
                 yield new Annotation(function, args.toArray(new Expression[0]));
             }
+            case "inheritance_specifier" -> new InheritanceSpecifier(
+                    (Type) deserialize(json.getAsJsonObject("parent_type")),
+                    json.has("is_virtual") && json.get("is_virtual").getAsBoolean());
             case "class_declaration", "structure_declaration", "interface_declaration" -> {
                 List<DeclarationModifier> modifiers = deserializeModifiers(json.getAsJsonArray("modifiers"));
                 Identifier name = (Identifier) deserialize(json.getAsJsonObject("name"));
-                List<Type> parents = new ArrayList<>();
+                List<InheritanceSpecifier> parents = new ArrayList<>();
                 if (json.has("parents")) {
                     JsonArray array = json.getAsJsonArray("parents");
                     for (JsonElement elem : array) {
-                        parents.add((Type) deserialize(elem.getAsJsonObject()));
+                        JsonObject parent = elem.getAsJsonObject();
+                        if (parent.get("type").getAsString().equals("inheritance_specifier")) {
+                            parents.add((InheritanceSpecifier) deserialize(parent));
+                        } else {
+                            reserveLegacyNodeIds();
+                            parents.add(new InheritanceSpecifier((Type) deserialize(parent),
+                                    parent.has("is_virtual") && parent.get("is_virtual").getAsBoolean()));
+                        }
                     }
                 }
                 List<Type> typeParams = new ArrayList<>();
@@ -1517,25 +1524,18 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
                 UserType typeNode = json.has("type_node") && !json.get("type_node").isJsonNull()
                         ? (UserType) deserialize(json.getAsJsonObject("type_node"))
                         : null;
-                ClassDeclaration declaration;
                 if (type.equals("structure_declaration")) {
-                    declaration = typeNode == null
-                            ? new StructureDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
-                            : StructureDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
+                    yield typeNode == null
+                            ? new StructureDeclaration(modifiers, name, typeParams, parents)
+                            : StructureDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents);
                 } else if (type.equals("interface_declaration")) {
-                    declaration = typeNode == null
-                            ? new InterfaceDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
-                            : InterfaceDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
-                } else {
-                    declaration = typeNode == null
-                            ? new ClassDeclaration(modifiers, name, typeParams, parents.toArray(new Type[0]))
-                            : ClassDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents.toArray(new Type[0]));
+                    yield typeNode == null
+                            ? new InterfaceDeclaration(modifiers, name, typeParams, parents)
+                            : InterfaceDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents);
                 }
-                for (int i = 0; i < parents.size(); i++) {
-                    JsonObject parent = json.getAsJsonArray("parents").get(i).getAsJsonObject();
-                    if (parent.has("is_virtual") && parent.get("is_virtual").getAsBoolean()) declaration.setVirtualParent(i, true);
-                }
-                yield declaration;
+                yield typeNode == null
+                        ? new ClassDeclaration(modifiers, name, typeParams, parents)
+                        : ClassDeclaration.withTypeNode(modifiers, name, typeParams, typeNode, parents);
             }
             case "enum_declaration" -> {
                 List<DeclarationModifier> modifiers = deserializeModifiers(json.getAsJsonArray("modifiers"));
@@ -1940,23 +1940,28 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
     }
 
     private EnumConstantDeclaration deserializeLegacyEnumConstant(JsonObject json) {
-        // Старый формат не задавал id константы. Новые узлы не должны пересечься с id
-        // ещё не прочитанных частей дерева, поэтому резервируем весь диапазон исходного JSON.
-        if (!legacyEnumIdsReserved) {
-            Node.advanceIdCounter(maxSerializedId(serializedRoot));
-            legacyEnumIdsReserved = true;
-        }
+        reserveLegacyNodeIds();
         Identifier name = (Identifier) deserialize(json.getAsJsonObject("name"));
         return new EnumConstantDeclaration(name, deserializeNullableExpression(json, "value")).remap(name);
+    }
+
+    private void reserveLegacyNodeIds() {
+        // The old format omitted nodes, so reserve IDs of all original nodes before adding new ones.
+        if (!legacyNodeIdsReserved) {
+            Node.advanceIdCounter(maxSerializedId(serializedRoot));
+            legacyNodeIdsReserved = true;
+        }
     }
 
     private static long maxSerializedId(JsonElement json) {
         long maximum = 0;
         if (json.isJsonObject()) {
             JsonObject object = json.getAsJsonObject();
-            if (object.has("id") && object.get("id").isJsonPrimitive()
-                    && object.getAsJsonPrimitive("id").isNumber()) {
-                maximum = object.get("id").getAsLong();
+            for (String idFieldName : List.of("id", "name_id")) {
+                if (object.has(idFieldName) && object.get(idFieldName).isJsonPrimitive()
+                        && object.getAsJsonPrimitive(idFieldName).isNumber()) {
+                    maximum = Math.max(maximum, object.get(idFieldName).getAsLong());
+                }
             }
             for (JsonElement value : object.asMap().values()) {
                 maximum = Math.max(maximum, maxSerializedId(value));

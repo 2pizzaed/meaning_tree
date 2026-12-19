@@ -15,6 +15,7 @@ import org.vstu.meaningtree.languages.support.features.*;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
 import org.vstu.meaningtree.nodes.definitions.components.DefinitionArgument;
@@ -249,6 +250,7 @@ public class JavaViewer extends LanguageViewer {
         registerRenderer(PowOp.class, this::toStringPowOp);
         registerRenderer(PackageDeclaration.class, this::toStringPackageDeclaration);
         registerRenderer(ClassDeclaration.class, this::toStringClassDeclaration);
+        registerRenderer(InheritanceSpecifier.class, specifier -> toString(specifier.getParentType()));
         // Класс-итератор — обычный класс: и реализуемый интерфейс, и методы протокола
         // уже лежат в его объявлении и теле. Регистрация всё равно нужна явная:
         // подъём по надклассу сделал бы узел «поддержанным» и в тех языках, где его нет
@@ -1470,8 +1472,10 @@ public class JavaViewer extends LanguageViewer {
         }
 
         String result = modifiers + "class " + toString(decl.getName());
-        List<Type> interfaces = decl.getParents().stream().filter(this::isInterfaceType).toList();
-        List<Type> classes = decl.getParents().stream().filter(parent -> !isInterfaceType(parent)).toList();
+        List<InheritanceSpecifier> interfaces = decl.getInheritanceSpecifiers().stream()
+                .filter(specifier -> isInterfaceType(specifier.getParentType())).toList();
+        List<InheritanceSpecifier> classes = decl.getInheritanceSpecifiers().stream()
+                .filter(specifier -> !isInterfaceType(specifier.getParentType())).toList();
         if (!classes.isEmpty()) {
             result += " extends " + toString(classes.getFirst());
         }
@@ -1485,8 +1489,8 @@ public class JavaViewer extends LanguageViewer {
         String modifiers = toString(declaration.getModifiers());
         String result = (modifiers.isEmpty() ? "" : modifiers + " ")
                 + "interface " + toString(declaration.getName());
-        if (!declaration.getParents().isEmpty()) {
-            result += " extends " + declaration.getParents().stream()
+        if (!declaration.getInheritanceSpecifiers().isEmpty()) {
+            result += " extends " + declaration.getInheritanceSpecifiers().stream()
                     .map(this::toString)
                     .collect(Collectors.joining(", "));
         }

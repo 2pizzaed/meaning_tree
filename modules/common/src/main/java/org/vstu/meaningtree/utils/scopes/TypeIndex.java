@@ -48,16 +48,13 @@ class TypeIndex implements Serializable {
      */
     public void registerHierarchy(@NotNull Type type, @NotNull Declaration declaration) {
         if (declaration instanceof ClassDeclaration classDeclaration && type instanceof UserType userType) {
-            Set<UserType> parents = new LinkedHashSet<>();
-            Set<Identifier> virtualParents = new HashSet<>();
-            for (int i = 0; i < classDeclaration.getParents().size(); i++) {
-                Type parent = classDeclaration.getParents().get(i);
-                if (parent instanceof UserType parentUserType) {
-                    parents.add(parentUserType);
-                    if (classDeclaration.isVirtualParent(i)) virtualParents.add(parentUserType.getQualifiedName());
+            Map<UserType, Boolean> parents = new LinkedHashMap<>();
+            for (var specifier : classDeclaration.getInheritanceSpecifiers()) {
+                if (specifier.getParentType() instanceof UserType parentUserType) {
+                    parents.put(parentUserType, specifier.isVirtualBase());
                 }
             }
-            hierarchy.register(userType, parents, virtualParents);
+            hierarchy.register(userType, parents);
         }
     }
 

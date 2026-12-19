@@ -9,6 +9,7 @@ import org.vstu.meaningtree.languages.*;
 import org.vstu.meaningtree.nodes.Comment;
 import org.vstu.meaningtree.nodes.Node;
 import org.vstu.meaningtree.nodes.ProgramEntryPoint;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.PropertyAccessor;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.literals.IntegerLiteral;
@@ -43,6 +44,29 @@ public class SourceMapGeneratorTests {
 
     /** Маркеры разметки: если хоть один остался в коде, границы посчитаны неверно. */
     private static final String WORD_JOINER = "⁠";
+
+    @Test
+    void inheritanceSpecifiersAndParentTypesHaveSourceMapRanges() {
+        record InheritanceSample(LanguageTranslator translator, String code, List<String> rendered) {}
+        for (InheritanceSample sample : List.of(
+                new InheritanceSample(new CppTranslator(CONFIG), "struct A {}; struct B {}; struct D : virtual A, B {};",
+                        List.of("public virtual A", "public B")),
+                new InheritanceSample(new JavaTranslator(CONFIG), "class A {} interface I {} class D extends A implements I {}",
+                        List.of("A", "I")),
+                new InheritanceSample(new PythonTranslator(CONFIG), "class A: pass\nclass B: pass\nclass D(A, B): pass",
+                        List.of("A", "B")))) {
+            MeaningTree tree = sample.translator().getMeaningTree(sample.code());
+            SourceMap map = new SourceMapGenerator(sample.translator()).process(tree);
+            byte[] code = map.code().getBytes(StandardCharsets.UTF_8);
+            List<InheritanceSpecifier> specifiers = nodesOf(tree, InheritanceSpecifier.class);
+            assertEquals(2, specifiers.size());
+            for (int i = 0; i < specifiers.size(); i++) {
+                InheritanceSpecifier specifier = specifiers.get(i);
+                assertEquals(sample.rendered().get(i), textOf(code, map.bytePositions().get(specifier.getId())));
+                assertEquals(specifier.getParentType().internalRepresentation(), textOf(code, map.bytePositions().get(specifier.getParentType().getId())));
+            }
+        }
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {

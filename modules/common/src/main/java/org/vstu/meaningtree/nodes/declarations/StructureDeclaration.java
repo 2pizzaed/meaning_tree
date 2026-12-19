@@ -1,6 +1,7 @@
 package org.vstu.meaningtree.nodes.declarations;
 
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.nodes.expressions.Identifier;
 import org.vstu.meaningtree.nodes.types.UserType;
@@ -15,6 +16,11 @@ public class StructureDeclaration extends ClassDeclaration {
     }
 
     public StructureDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters, Type... parents) {
+        this(modifiers, name, typeParameters, inheritanceSpecifiers(parents));
+    }
+
+    public StructureDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters,
+                                List<InheritanceSpecifier> parents) {
         super(modifiers, name, typeParameters,
                 typeParameters.isEmpty()
                         ? new Structure((Identifier) name.freshClone())
@@ -30,11 +36,22 @@ public class StructureDeclaration extends ClassDeclaration {
         super(modifiers, name, typeParameters, typeNode, parents);
     }
 
+    protected StructureDeclaration(List<DeclarationModifier> modifiers, Identifier name, List<Type> typeParameters,
+                                   UserType typeNode, List<InheritanceSpecifier> parents) {
+        super(modifiers, name, typeParameters, typeNode, parents);
+    }
+
     public static StructureDeclaration withTypeNode(List<DeclarationModifier> modifiers,
                                                     Identifier name,
                                                     List<Type> typeParameters,
                                                     UserType typeNode,
                                                     Type... parents) {
+        return new StructureDeclaration(modifiers, name, typeParameters, typeNode, parents);
+    }
+
+    public static StructureDeclaration withTypeNode(List<DeclarationModifier> modifiers, Identifier name,
+                                                   List<Type> typeParameters, UserType typeNode,
+                                                   List<InheritanceSpecifier> parents) {
         return new StructureDeclaration(modifiers, name, typeParameters, typeNode, parents);
     }
 

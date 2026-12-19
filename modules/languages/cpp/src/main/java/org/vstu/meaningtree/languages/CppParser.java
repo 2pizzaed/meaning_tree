@@ -11,6 +11,7 @@ import org.vstu.meaningtree.exceptions.UnsupportedParsingException;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
 import org.vstu.meaningtree.nodes.enums.AugmentedAssignmentOperator;
@@ -88,7 +89,6 @@ import org.vstu.meaningtree.utils.scopes.AllocationResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -579,8 +579,7 @@ public class CppParser extends LanguageParser {
                 }
             }
         }
-        Set<Integer> virtualParents = new HashSet<>();
-        List<Type> parents = fromBaseClasses(baseClassClause, virtualParents);
+        List<InheritanceSpecifier> parents = fromBaseClasses(baseClassClause);
         Identifier qualifiedName = qualifiedClassName(node, className);
         // class A final : public B — от класса нельзя наследоваться
         List<DeclarationModifier> classModifiers = hasVirtualSpecifier(node, "final")
@@ -588,15 +587,14 @@ public class CppParser extends LanguageParser {
                 : List.of();
         ClassDeclaration declaration = isStructure
                 ? StructureDeclaration.withTypeNode(classModifiers, className, List.of(),
-                        new Structure(qualifiedName), parents.toArray(Type[]::new))
+                        new Structure(qualifiedName), parents)
                 : ClassDeclaration.withTypeNode(classModifiers, className, List.of(),
-                        new Class(qualifiedName), parents.toArray(Type[]::new));
-        virtualParents.forEach(index -> declaration.setVirtualParent(index, true));
+                        new Class(qualifiedName), parents);
 
         TSNode body = node.getChildByFieldName("body");
         List<Node> members = new ArrayList<>();
         DeclarationModifier visibility = isStructure ? DeclarationModifier.PUBLIC : DeclarationModifier.PRIVATE;
-        enclosingClassParents.push(parents);
+        enclosingClassParents.push(declaration.getParents());
         try {
             for (TSNode child : namedMembers(body, 0)) {
                 switch (child.getType()) {
@@ -631,8 +629,7 @@ public class CppParser extends LanguageParser {
 
         if (!isStructure && isSemanticInterface(declaration, members)) {
             InterfaceDeclaration interfaceDeclaration = new InterfaceDeclaration(
-                    declaration.getModifiers(), declaration.getName(), parents.toArray(Type[]::new));
-            virtualParents.forEach(index -> interfaceDeclaration.setVirtualParent(index, true));
+                    declaration.getModifiers(), declaration.getName(), List.of(), parents);
             interfaceDeclaration.remap(declaration);
             for (Node member : members) {
                 MethodDeclaration method = member instanceof MethodDeclaration declarationMember
@@ -724,20 +721,19 @@ public class CppParser extends LanguageParser {
         return new QualifiedIdentifier(qualified, (SimpleIdentifier) bareName.freshClone());
     }
 
-    private List<Type> fromBaseClasses(TSNode node, Set<Integer> virtualParents) {
+    private List<InheritanceSpecifier> fromBaseClasses(TSNode node) {
         if (node.isNull()) {
             return List.of();
         }
 
-        List<Type> parents = new ArrayList<>();
+        List<InheritanceSpecifier> parents = new ArrayList<>();
         boolean virtual = false;
         for (int i = 0; i < node.getChildCount(); i++) {
             TSNode child = node.getChild(i);
             if (child.getType().equals("virtual")) {
                 virtual = true;
             } else if (child.isNamed() && !child.isExtra() && !child.getType().equals("access_specifier")) {
-                if (virtual) virtualParents.add(parents.size());
-                parents.add(fromType(child));
+                parents.add(new InheritanceSpecifier(fromType(child), virtual));
                 virtual = false;
             }
         }

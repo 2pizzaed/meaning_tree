@@ -15,30 +15,33 @@ import java.util.*;
  * ({@code const Foo}). Наружу отдаются типы в том виде, в каком их зарегистрировали.
  */
 public class TypeHierarchy implements Serializable {
-    private final Map<Identifier, UserType> typesByName = new LinkedHashMap<>();
-    private final Map<Identifier, Set<Identifier>> parentNames = new LinkedHashMap<>();
-    private final Map<Identifier, Set<Identifier>> virtualParentNames = new LinkedHashMap<>();
+    private record ParentLink(Identifier parentName, boolean virtualBase) implements Serializable {}
 
-    public void register(@NotNull UserType type, @NotNull Set<UserType> parents) {
-        register(type, parents, Set.of());
+    private final Map<Identifier, UserType> typesByName = new LinkedHashMap<>();
+    private final Map<Identifier, List<ParentLink>> parents = new LinkedHashMap<>();
+
+    public void register(@NotNull UserType type, @NotNull Set<UserType> directParents) {
+        Map<UserType, Boolean> links = new LinkedHashMap<>();
+        directParents.forEach(parent -> links.put(parent, false));
+        register(type, links);
     }
 
-    public void register(@NotNull UserType type, @NotNull Set<UserType> parents, @NotNull Set<Identifier> virtualParents) {
+    public void register(@NotNull UserType type, @NotNull Map<UserType, Boolean> directParents) {
         Identifier name = type.getQualifiedName();
-        Set<Identifier> names = new LinkedHashSet<>();
-        parents.forEach(parent -> names.add(parent.getQualifiedName()));
-        if (!names.containsAll(virtualParents)) throw new IllegalArgumentException("Virtual parent must be a direct parent");
+        List<ParentLink> links = new ArrayList<>();
         typesByName.put(name, type);
-        for (UserType parent : parents) {
+        for (var entry : directParents.entrySet()) {
+            UserType parent = entry.getKey();
+            links.add(new ParentLink(parent.getQualifiedName(), entry.getValue()));
             typesByName.putIfAbsent(parent.getQualifiedName(), parent);
-            parentNames.putIfAbsent(parent.getQualifiedName(), new LinkedHashSet<>());
+            parents.putIfAbsent(parent.getQualifiedName(), List.of());
         }
-        parentNames.put(name, names);
-        virtualParentNames.put(name, Set.copyOf(virtualParents));
+        parents.put(name, List.copyOf(links));
     }
 
     public boolean isVirtualParent(UserType type, UserType parent) {
-        return virtualParentNames.getOrDefault(type.getQualifiedName(), Set.of()).contains(parent.getQualifiedName());
+        return parents.getOrDefault(type.getQualifiedName(), List.of()).stream()
+                .anyMatch(link -> link.virtualBase() && link.parentName().equals(parent.getQualifiedName()));
     }
 
     public Set<UserType> userTypes() {
@@ -46,7 +49,7 @@ public class TypeHierarchy implements Serializable {
     }
 
     public Set<UserType> directParents(@NotNull UserType type) {
-        return typesOf(parentNames.getOrDefault(type.getQualifiedName(), Set.of()));
+        return typesOf(parentNames(type.getQualifiedName()));
     }
 
     public Set<UserType> ancestors(@NotNull UserType type) {
@@ -56,7 +59,7 @@ public class TypeHierarchy implements Serializable {
     public Set<UserType> descendants(@NotNull UserType type) {
         Identifier name = type.getQualifiedName();
         Set<Identifier> result = new LinkedHashSet<>();
-        for (Identifier candidate : parentNames.keySet()) {
+        for (Identifier candidate : parents.keySet()) {
             if (!candidate.equals(name) && ancestorNames(candidate).contains(name)) {
                 result.add(candidate);
             }
@@ -85,7 +88,7 @@ public class TypeHierarchy implements Serializable {
         for (int distance = 1; !level.isEmpty(); distance++) {
             List<Identifier> next = new ArrayList<>();
             for (Identifier name : level) {
-                for (Identifier parent : parentNames.getOrDefault(name, Set.of())) {
+                for (Identifier parent : parentNames(name)) {
                     if (parent.equals(target)) {
                         return distance;
                     }
@@ -101,22 +104,26 @@ public class TypeHierarchy implements Serializable {
 
     public Map<UserType, Set<UserType>> asMap() {
         Map<UserType, Set<UserType>> result = new LinkedHashMap<>();
-        for (var entry : parentNames.entrySet()) {
-            result.put(typesByName.get(entry.getKey()), typesOf(entry.getValue()));
+        for (Identifier name : parents.keySet()) {
+            result.put(typesByName.get(name), typesOf(parentNames(name)));
         }
         return Collections.unmodifiableMap(result);
     }
 
     private Set<Identifier> ancestorNames(Identifier name) {
         Set<Identifier> result = new LinkedHashSet<>();
-        ArrayDeque<Identifier> queue = new ArrayDeque<>(parentNames.getOrDefault(name, Set.of()));
+        ArrayDeque<Identifier> queue = new ArrayDeque<>(parentNames(name));
         while (!queue.isEmpty()) {
             Identifier current = queue.removeFirst();
             if (result.add(current)) {
-                queue.addAll(parentNames.getOrDefault(current, Set.of()));
+                queue.addAll(parentNames(current));
             }
         }
         return result;
+    }
+
+    private List<Identifier> parentNames(Identifier type) {
+        return parents.getOrDefault(type, List.of()).stream().map(ParentLink::parentName).toList();
     }
 
     private Set<UserType> typesOf(Collection<Identifier> names) {

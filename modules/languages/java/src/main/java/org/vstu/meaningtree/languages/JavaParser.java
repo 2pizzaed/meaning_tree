@@ -9,6 +9,7 @@ import org.vstu.meaningtree.exceptions.UnsupportedParsingException;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
 import org.vstu.meaningtree.nodes.enums.AugmentedAssignmentOperator;
@@ -1174,18 +1175,20 @@ public class JavaParser extends LanguageParser {
                 ? (Type) generic.getTypeParameters()[0].freshClone()
                 : (Type) nextMethod.getReturnType().freshClone();
 
-        List<Type> parents = new ArrayList<>();
-        for (Type parent : decl.getParents()) {
-            parents.add(parent == iteratorParent
+        List<InheritanceSpecifier> parents = new ArrayList<>();
+        for (InheritanceSpecifier specifier : decl.getInheritanceSpecifiers()) {
+            Type parent = specifier.getParentType();
+            Type converted = parent == iteratorParent
                     ? new GenericInterface(
                             (Identifier) ((UserType) iteratorParent).getQualifiedName().freshClone(),
                             asObjectType(elementType))
-                    : (Type) parent.freshClone());
+                    : (Type) parent.freshClone();
+            parents.add(new InheritanceSpecifier(converted, specifier.isVirtualBase()));
         }
 
         ClassDeclaration iteratorDecl = ClassDeclaration.withTypeNode(
                 decl.getModifiers(), (Identifier) decl.getName().freshClone(), List.of(),
-                (UserType) decl.getTypeNode().freshClone(), parents.toArray(Type[]::new)
+                (UserType) decl.getTypeNode().freshClone(), parents
         );
         return new IteratorDefinition(iteratorDecl, classBody, elementType,
                 new SimpleIdentifier(HAS_NEXT_METHOD), new SimpleIdentifier(NEXT_METHOD));

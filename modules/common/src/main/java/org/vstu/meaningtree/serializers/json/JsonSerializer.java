@@ -8,6 +8,7 @@ import org.vstu.meaningtree.iterators.utils.NodeReference;
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.PropertyAccessor;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
@@ -652,6 +653,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
             case DeclarationArgument declarationArgument -> serializeDeclarationArgument(declarationArgument);
             case Annotation anno -> serializeAnnotation(anno);
             case PropertyAccessor accessor -> serializePropertyAccessor(accessor);
+            case InheritanceSpecifier specifier -> serializeInheritanceSpecifier(specifier);
             case InterfaceDeclaration interfaceDeclaration -> serializeClassDeclaration(interfaceDeclaration);
             case ClassDeclaration classDeclaration -> serializeClassDeclaration(classDeclaration);
             case EnumDeclaration enumDeclaration -> serializeEnumDeclaration(enumDeclaration);
@@ -2594,11 +2596,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         json.add("modifiers", targets);
         json.add("name", serialize(decl.getName()));
         JsonArray parTypes = new JsonArray();
-        for (int i = 0; i < decl.getParents().size(); i++) {
-            JsonObject parent = serialize(decl.getParents().get(i));
-            if (decl.isVirtualParent(i)) parent.addProperty("is_virtual", true);
-            parTypes.add(parent);
-        }
+        for (InheritanceSpecifier specifier : decl.getInheritanceSpecifiers()) parTypes.add(serialize(specifier));
         json.add("parents", parTypes);
         JsonArray genTypes = new JsonArray();
         for (var t : decl.getTypeParameters()) genTypes.add(serialize(t));
@@ -2607,6 +2605,14 @@ public class JsonSerializer implements Serializer<JsonObject> {
         JsonArray anno = new JsonArray();
         for (var t : decl.getAnnotations()) anno.add(serialize(t));
         json.add("annotations", anno);
+        return json;
+    }
+
+    private JsonObject serializeInheritanceSpecifier(InheritanceSpecifier specifier) {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(specifier));
+        json.add("parent_type", serialize(specifier.getParentType()));
+        if (specifier.isVirtualBase()) json.addProperty("is_virtual", true);
         return json;
     }
 

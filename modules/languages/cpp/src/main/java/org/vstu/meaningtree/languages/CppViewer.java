@@ -23,6 +23,7 @@ import org.vstu.meaningtree.languages.support.features.UninferableVariableTypeFe
 import org.vstu.meaningtree.nodes.*;
 import org.vstu.meaningtree.nodes.declarations.*;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
+import org.vstu.meaningtree.nodes.declarations.components.InheritanceSpecifier;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.definitions.*;
 import org.vstu.meaningtree.nodes.definitions.components.DefinitionArgument;
@@ -255,6 +256,8 @@ public class CppViewer extends LanguageViewer {
         registerRenderer(ObjectConstructorDefinition.class, this::toStringObjectConstructorDefinition);
         registerRenderer(ObjectDestructorDefinition.class, this::toStringObjectDestructorDefinition);
         registerRenderer(ClassDeclaration.class, this::toStringClassDeclaration);
+        registerRenderer(InheritanceSpecifier.class, specifier ->
+                "public " + (specifier.isVirtualBase() ? "virtual " : "") + toString(specifier.getParentType()));
         registerRenderer(ClassDefinition.class, this::toStringClassDefinitionInScope);
         registerRenderer(EnumDeclaration.class, this::toStringEnumDeclaration);
         registerRenderer(EnumConstantDeclaration.class, this::toStringEnumConstantDeclaration);
@@ -441,14 +444,10 @@ public class CppViewer extends LanguageViewer {
         if (declaration.getModifiers().contains(DeclarationModifier.FINAL)) {
             builder.append(" final");
         }
-        if (!declaration.getParents().isEmpty()) {
+        if (!declaration.getInheritanceSpecifiers().isEmpty()) {
             builder.append(" : ");
-            List<String> parents = new ArrayList<>();
-            for (int i = 0; i < declaration.getParents().size(); i++) {
-                parents.add("public " + (declaration.isVirtualParent(i) ? "virtual " : "")
-                        + toString(declaration.getParents().get(i)));
-            }
-            builder.append(String.join(", ", parents));
+            builder.append(declaration.getInheritanceSpecifiers().stream().map(this::toString)
+                    .collect(Collectors.joining(", ")));
         }
         return builder.toString();
     }

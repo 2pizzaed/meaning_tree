@@ -2,6 +2,7 @@ package org.vstu.meaningtree.utils.analysis.types;
 
 import org.jetbrains.annotations.NotNull;
 import org.vstu.meaningtree.nodes.Type;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.types.NoReturn;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.BooleanType;
@@ -13,6 +14,8 @@ import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
+import org.vstu.meaningtree.utils.scopes.MethodSearchResult;
+import org.vstu.meaningtree.utils.scopes.ScopeTable;
 import org.vstu.meaningtree.utils.scopes.TypeHierarchy;
 
 import java.util.Optional;
@@ -48,6 +51,24 @@ public final class CppOverloadSemantics implements OverloadSemantics {
     @Override
     public boolean memberNameHidesInherited() {
         return true;
+    }
+
+    @Override
+    public MethodSearchResult findMethods(ScopeTable scope, UserType type, SimpleIdentifier name) {
+        return new CppMethodLookup(scope, name).find(type, null);
+    }
+
+    @Override
+    public MethodSearchResult findSuperMethods(ScopeTable scope, UserType enclosing, SimpleIdentifier name) {
+        var parents = scope.typeHierarchy().directParents(enclosing);
+        return parents.size() == 1 ? findQualifiedMethods(scope, enclosing, parents.iterator().next(), name, true)
+                : MethodSearchResult.empty();
+    }
+
+    @Override
+    public MethodSearchResult findQualifiedMethods(ScopeTable scope, UserType receiver, UserType qualifier,
+                                                     SimpleIdentifier name, boolean superReceiver) {
+        return new CppMethodLookup(scope, name).find(receiver, qualifier);
     }
 
     @Override

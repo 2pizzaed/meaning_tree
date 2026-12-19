@@ -178,6 +178,23 @@ class OverloadCallResolverTests {
     }
 
     @Test
+    void unknownArgumentDoesNotProveAmbiguityAndReanalysisClearsIssue() {
+        CppTranslator translator = new CppTranslator();
+        MeaningTree tree = parse(translator, """
+                int f(int x) { return 1; }
+                int f(double x) { return 2; }
+                int g() { return f(outside); }
+                """);
+        Callable call = callsNamed(tree, "f").getFirst();
+        assertNull(call.getResolutionIssue());
+        assertNull(call.getResolvedDeclaration());
+        call.setResolutionIssue(CallResolutionIssue.AMBIGUOUS);
+        new org.vstu.meaningtree.utils.analysis.AnalysisPipeline(tree, translator.getParseScopeTable(), translator).run(false);
+        assertNull(call.getResolutionIssue());
+        assertNull(call.getResolvedDeclaration());
+    }
+
+    @Test
     void resolvesConstructorOverload() {
         MeaningTree tree = parse(new JavaTranslator(), """
                 public class Point {
@@ -922,6 +939,43 @@ class OverloadCallResolverTests {
         Callable call = methodCallsNamed(tree, "f").getLast();
         assertNull(call.getResolvedDeclaration());
         assertNull(call.getResolutionIssue());
+        MeaningTree cycle = parse(new PythonTranslator(), """
+                class A(B):
+                    def f(self):
+                        return 1
+                class B(A):
+                    pass
+                r = A().f()
+                """);
+        Callable cyclicCall = methodCallsNamed(cycle, "f").getLast();
+        assertNull(cyclicCall.getResolvedDeclaration());
+        assertNull(cyclicCall.getResolutionIssue());
+    }
+
+    @Test
+    void pythonUnrelatedParentsChooseFirstAndPublicLookupMatchesCall() {
+        PythonTranslator translator = new PythonTranslator();
+        MeaningTree tree = parse(translator, """
+                class B:
+                    def f(self):
+                        return 1
+                class C:
+                    def f(self):
+                        return 2
+                class D(B, C):
+                    pass
+                r = D().f()
+                """);
+        FunctionDeclaration selected = resolved(methodCallsNamed(tree, "f").getLast());
+        assertEquals("B", ownerName(selected));
+        var behavior = translator.getLanguageBehavior();
+        var scope = translator.getParseScopeTable();
+        var resolver = new OverloadCallResolver(tree, scope,
+                new org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer(
+                        behavior.typeConversionSemantics(), behavior.overloadSemantics()), behavior.overloadSemantics());
+        var type = (UserType) scope.findType(new org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier("D")).orElseThrow();
+        var found = resolver.findMethods(type, new org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier("f"));
+        assertEquals(List.of(selected), found.methods());
     }
 
     @Test
@@ -979,6 +1033,22 @@ class OverloadCallResolverTests {
         assertTrue(translator.getCode(tree).contains("I.super.f()"));
         assertNotNull(new org.vstu.meaningtree.languages.SourceMapGenerator(translator).process(tree)
                 .bytePositions().get(call.getQualifier().getId()));
+        assertTrue(translator.getCodeAsTokens(new MeaningTree(call), false, true, true).stream()
+                .anyMatch(token -> token.value.equals(".super.f(")));
+    }
+
+    @Test
+    void javaQualifiedSuperRejectsRedundantInterfaceAndAbstractTarget() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                interface I { int f(int x); default int f(double x) { return 1; } }
+                interface J extends I {}
+                class A implements I { public int f(int x) { return 2; } int g() { return I.super.f(1); } }
+                class B implements I, J { public int f(int x) { return 3; } int g() { return I.super.f(1.5); } }
+                """);
+        for (Callable call : methodCallsNamed(tree, "f")) {
+            assertNull(call.getResolvedDeclaration());
+            assertNull(call.getResolutionIssue());
+        }
     }
 
     @Test
@@ -1005,6 +1075,74 @@ class OverloadCallResolverTests {
         var sourceMap = new org.vstu.meaningtree.languages.SourceMapGenerator(translator).process(tree);
         assertNotNull(sourceMap.bytePositions().get(pointer.getQualifier().getId()));
         assertNotNull(sourceMap.bytePositions().get(value.getQualifier().getId()));
+        assertTrue(translator.getCodeAsTokens(new MeaningTree(pointer), false, true, true).stream()
+                .anyMatch(token -> token.value.equals("->C::f(")));
+    }
+
+    @Test
+    void cppDiamondDistinguishesVirtualAndNonvirtualSubobjects() {
+        String program = """
+                struct A { int f() { return 1; } static int s() { return 2; } };
+                struct B : A {};
+                struct C : A {};
+                struct D : B, C {};
+                D *d = new D(); int r = d->f(); int t = d->s();
+                """;
+        for (String code : List.of(program, program.replace("B : A", "B : virtual A"))) {
+            MeaningTree tree = parse(new CppTranslator(), code);
+            Callable call = methodCallsNamed(tree, "f").getFirst();
+            assertNull(call.getResolvedDeclaration());
+            assertEquals(CallResolutionIssue.AMBIGUOUS, call.getResolutionIssue());
+            assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "s").getFirst())));
+        }
+        MeaningTree shared = parse(new CppTranslator(), program.replace(": A", ": virtual A"));
+        assertEquals("A", ownerName(resolved(methodCallsNamed(shared, "f").getFirst())));
+    }
+
+    @Test
+    void cppLookupHidesNamesWithinEachBranchAndHonorsDominance() {
+        String program = """
+                struct A { int f(int x) { return x; } };
+                struct B : virtual A { int f(double x) { return 2; } };
+                struct C : virtual A {};
+                struct D : B, C {};
+                D *d = new D(); int r = d->f(1);
+                """;
+        MeaningTree shared = parse(new CppTranslator(), program);
+        assertEquals("B", ownerName(resolved(methodCallsNamed(shared, "f").getFirst())));
+        MeaningTree split = parse(new CppTranslator(), program.replace("virtual A", "A"));
+        Callable conflict = methodCallsNamed(split, "f").getFirst();
+        assertEquals(CallResolutionIssue.AMBIGUOUS, conflict.getResolutionIssue());
+        assertNull(conflict.getResolvedDeclaration());
+    }
+
+    @Test
+    void cppQualifiedCallCannotSelectUnrelatedClassOrRepeatedNonvirtualBase() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct A { int f() { return 1; } };
+                struct B : A {};
+                struct C : A {};
+                struct D : B, C {};
+                struct E { int f() { return 2; } };
+                D *d = new D(); int r = d->A::f(); int s = d->B::f(); int t = d->E::f();
+                """);
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        assertEquals(CallResolutionIssue.AMBIGUOUS, calls.get(0).getResolutionIssue());
+        assertEquals("A", ownerName(resolved(calls.get(1))));
+        assertNull(calls.get(2).getResolvedDeclaration());
+        assertNull(calls.get(2).getResolutionIssue());
+    }
+
+    @Test
+    void cppRepeatedBaseAllowsOnlyStaticOverloadAfterSelection() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct A { static int f(int x) { return 1; } int f(double x) { return 2; } };
+                struct B : A {}; struct C : A {}; struct D : B, C {};
+                D *d = new D(); int r = d->f(1); int s = d->f(1.5);
+                """);
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        assertEquals("A", ownerName(resolved(calls.getFirst())));
+        assertEquals(CallResolutionIssue.AMBIGUOUS, calls.getLast().getResolutionIssue());
     }
 
     private static String ownerName(FunctionDeclaration declaration) {

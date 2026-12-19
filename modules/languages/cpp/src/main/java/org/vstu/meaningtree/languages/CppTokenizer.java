@@ -621,7 +621,8 @@ public class CppTokenizer extends LanguageTokenizer {
         if (call instanceof MethodCall method) {
             complexName = tokenizeExtended(method.getObject(), result);
             String access = method instanceof PointerMethodCall ? "->" : ".";
-            tok = tok.clone(access + ((SimpleIdentifier)method.getFunctionName()).getName() + "(");
+            String qualifier = method.getQualifier() == null ? "" : viewer.toString(method.getQualifier()) + "::";
+            tok = tok.clone(access + qualifier + method.getFunctionName().getName() + "(");
         } else {
             Expression finalExpr = detectIOCommand(call);
             if (finalExpr.uniquenessEquals(call) && !(call.getFunction() instanceof SimpleIdentifier)) {

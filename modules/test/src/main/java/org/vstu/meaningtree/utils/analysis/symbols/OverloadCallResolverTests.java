@@ -981,6 +981,32 @@ class OverloadCallResolverTests {
                 .bytePositions().get(call.getQualifier().getId()));
     }
 
+    @Test
+    void cppQualifiedCallsPreserveReceiverAccessAndSelectNamedBase() {
+        CppTranslator translator = new CppTranslator();
+        MeaningTree tree = parse(translator, """
+                struct B { int f() { return 1; } };
+                struct C { int f() { return 2; } };
+                struct D : B, C {};
+                D *p = new D(); D d;
+                int r = p->C::f(); int s = d.B::f();
+                """);
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        MethodCall pointer = (MethodCall) calls.getFirst();
+        MethodCall value = (MethodCall) calls.getLast();
+        assertInstanceOf(org.vstu.meaningtree.nodes.expressions.pointers.PointerMethodCall.class, pointer);
+        assertEquals("C", pointer.getQualifier().toString());
+        assertEquals("C", ownerName(resolved(pointer)));
+        assertEquals("B", value.getQualifier().toString());
+        assertEquals("B", ownerName(resolved(value)));
+        String rendered = translator.getCode(tree);
+        assertTrue(rendered.contains("p->C::f()"));
+        assertTrue(rendered.contains("d.B::f()"));
+        var sourceMap = new org.vstu.meaningtree.languages.SourceMapGenerator(translator).process(tree);
+        assertNotNull(sourceMap.bytePositions().get(pointer.getQualifier().getId()));
+        assertNotNull(sourceMap.bytePositions().get(value.getQualifier().getId()));
+    }
+
     private static String ownerName(FunctionDeclaration declaration) {
         return ((MethodDeclaration) declaration).getOwner().getName().toString();
     }

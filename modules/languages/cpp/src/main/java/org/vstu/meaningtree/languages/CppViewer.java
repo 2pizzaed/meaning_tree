@@ -2259,8 +2259,9 @@ public class CppViewer extends LanguageViewer {
 
     @NotNull
     private String toStringMethodCall(@NotNull MethodCall methodCall) {
+        String qualifier = methodCall.getQualifier() == null ? "" : toString(methodCall.getQualifier()) + "::";
         if (methodCall.getObject() instanceof SuperClassReference) {
-            return "%s::%s(%s)".formatted(superClassName(), toString(methodCall.getFunctionName()),
+            return "%s%s(%s)".formatted(qualifier.isEmpty() ? superClassName() + "::" : qualifier, toString(methodCall.getFunctionName()),
                     toStringFunctionCallArgumentsList(methodCall.getArguments()));
         }
         String token = methodCall instanceof PointerMethodCall || methodCall.getObject() instanceof SelfReference
@@ -2268,7 +2269,7 @@ public class CppViewer extends LanguageViewer {
         return "%s%s%s(%s)".formatted(
                 toString(methodCall.getObject()),
                 token,
-                toString(methodCall.getFunctionName()),
+                qualifier + toString(methodCall.getFunctionName()),
                 toStringFunctionCallArgumentsList(methodCall.getArguments())
         );
     }

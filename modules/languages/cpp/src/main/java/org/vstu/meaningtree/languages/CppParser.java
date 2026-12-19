@@ -1914,9 +1914,6 @@ public class CppParser extends LanguageParser {
 
     @NotNull
     private Node fromCallExpression(@NotNull TSNode node) {
-        Expression functionName = (Expression) parseTSNode(node.getChildByFieldName("function"));
-        Expression clearFunctionName = sanitizeFromStd(functionName);
-
         TSNode tsArguments = node.getChildByFieldName("arguments");
         List<Expression> arguments = new ArrayList<>();
         for (int i = 0; i < getNamedChildCountWithoutExtras(tsArguments); i++) {
@@ -1924,6 +1921,20 @@ public class CppParser extends LanguageParser {
             Expression argument = (Expression) parseTSNode(tsArgument);
             arguments.add(argument);
         }
+
+        TSNode functionNode = node.getChildByFieldName("function");
+        if (functionNode.getType().equals("field_expression")) {
+            TSNode field = functionNode.getChildByFieldName("field");
+            if (field.getType().equals("qualified_identifier") && fromIdentifier(field) instanceof QualifiedIdentifier qualified) {
+                Expression object = (Expression) parseTSNode(functionNode.getChildByFieldName("argument"));
+                if (functionNode.getChildByFieldName("operator").getType().equals("->")) {
+                    return new PointerMethodCall(object, qualified.getScope(), qualified.getMember(), arguments);
+                }
+                return new MethodCall(object, qualified.getScope(), qualified.getMember(), arguments);
+            }
+        }
+        Expression functionName = (Expression) parseTSNode(functionNode);
+        Expression clearFunctionName = sanitizeFromStd(functionName);
 
         if (functionName instanceof ParenthesizedExpression p
                 && p.getExpression() instanceof SimpleIdentifier ident

@@ -46,10 +46,14 @@ public final class JavaOverloadSemantics implements OverloadSemantics {
         boolean directInterface = parents.stream().anyMatch(p -> p instanceof Interface && p.hasSameName(qualifier));
         boolean redundant = parents.stream().anyMatch(p -> !p.hasSameName(qualifier) && hierarchy.isSubtypeOf(p, qualifier));
         if (!directInterface || redundant) return MethodSearchResult.empty();
-        return new MethodSearchResult(findMethods(scope, qualifier, name).methods().stream()
-                .filter(m -> !m.getModifiers().contains(DeclarationModifier.ABSTRACT)
-                        && !m.getModifiers().contains(DeclarationModifier.STATIC)
-                        && !m.getModifiers().contains(DeclarationModifier.PRIVATE)).toList());
+        return findMethods(scope, qualifier, name);
+    }
+
+    @Override
+    public boolean isQualifiedTargetValid(FunctionDeclaration declaration) {
+        return !declaration.getModifiers().contains(DeclarationModifier.ABSTRACT)
+                && !declaration.getModifiers().contains(DeclarationModifier.STATIC)
+                && !declaration.getModifiers().contains(DeclarationModifier.PRIVATE);
     }
 
     private boolean preferred(FunctionDeclaration other, FunctionDeclaration candidate, TypeHierarchy hierarchy) {

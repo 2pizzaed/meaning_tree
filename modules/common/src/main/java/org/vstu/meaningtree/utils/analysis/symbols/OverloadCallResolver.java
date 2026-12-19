@@ -134,6 +134,10 @@ public final class OverloadCallResolver {
             }
         }
         Resolution result = narrow(call, applicable);
+        if (result.declaration() != null && call instanceof MethodCall method && method.getQualifier() != null
+                && !semantics.isQualifiedTargetValid(result.declaration())) {
+            return Resolution.UNKNOWN;
+        }
         if (result.declaration() != null && search.ambiguousReceivers().contains(result.declaration())) {
             return new Resolution(null, CallResolutionIssue.AMBIGUOUS);
         }
@@ -157,6 +161,7 @@ public final class OverloadCallResolver {
         }
 
         List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
+        if (argumentTypes.stream().anyMatch(UnknownType.class::isInstance)) return Resolution.UNKNOWN;
 
         List<FunctionDeclaration> exact = applicable.stream()
                 .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, this::isExactMatch))
@@ -174,8 +179,7 @@ public final class OverloadCallResolver {
         }
         Optional<FunctionDeclaration> best = mostSpecific(call, argumentTypes, convertible);
         if (best.isPresent()) return new Resolution(best.get(), null);
-        boolean unknown = argumentTypes.stream().anyMatch(UnknownType.class::isInstance)
-                || convertible.stream().flatMap(d -> mapArguments(call.getArguments(), d.getArguments()).stream())
+        boolean unknown = convertible.stream().flatMap(d -> mapArguments(call.getArguments(), d.getArguments()).stream())
                 .anyMatch(t -> t == null || t instanceof UnknownType);
         return unknown ? Resolution.UNKNOWN : new Resolution(null, CallResolutionIssue.AMBIGUOUS);
     }
@@ -356,9 +360,13 @@ public final class OverloadCallResolver {
                 && functionCall.getCallableName() instanceof QualifiedIdentifier qualified) {
             // C++ A::f(): поиск в названном классе. Внутри метода потомка так вызывается и
             // нестатический метод предка (без диспетчеризации), поэтому статичность не проверяется.
-            return scope.findType(qualified.getScope()).orElse(null) instanceof UserType owner
-                    ? findMethods(owner, qualified.getMember())
-                    : MethodSearchResult.empty();
+            if (!(scope.findType(qualified.getScope()).orElse(null) instanceof UserType owner)) {
+                return MethodSearchResult.empty();
+            }
+            UserType enclosing = enclosingClassType(info);
+            return enclosing != null && scope.typeHierarchy().isSubtypeOf(enclosing, owner)
+                    ? semantics.findQualifiedMethods(scope, enclosing, owner, qualified.getMember(), false)
+                    : findMethods(owner, qualified.getMember());
         }
         if (call instanceof FunctionCall functionCall && functionCall.hasFunctionName()) {
             SimpleIdentifier name = functionCall.getFunctionName();

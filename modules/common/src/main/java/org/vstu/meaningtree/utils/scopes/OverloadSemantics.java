@@ -73,6 +73,10 @@ public interface OverloadSemantics {
                 ? findMethods(scope, qualifier, name) : MethodSearchResult.empty();
     }
 
+    default boolean isQualifiedTargetValid(FunctionDeclaration declaration) {
+        return true;
+    }
+
     default MethodSearchResult findMethods(ScopeTable scope, List<UserType> firstLevel, SimpleIdentifier name) {
         List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
         if (level.isEmpty() || name == null) {

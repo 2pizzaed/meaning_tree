@@ -12,10 +12,12 @@ import org.vstu.meaningtree.nodes.types.builtin.NumericType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
+import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.expressions.Identifier;
+import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Правила языка о том, что считать перегрузкой.
@@ -53,6 +55,45 @@ public interface OverloadSemantics {
      */
     default boolean memberNameHidesInherited() {
         return false;
+    }
+
+    /** Available methods before argument matching and overload selection. */
+    default List<FunctionDeclaration> findMethods(ScopeTable scope, UserType type, SimpleIdentifier name) {
+        return findMethods(scope, List.of(type), name);
+    }
+
+    default List<FunctionDeclaration> findMethods(ScopeTable scope, List<UserType> firstLevel, SimpleIdentifier name) {
+        List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
+        if (level.isEmpty() || name == null) {
+            return List.of();
+        }
+        List<FunctionDeclaration> result = new ArrayList<>();
+        Set<FunctionDeclaration> overridden = new HashSet<>();
+        Set<Identifier> visited = new HashSet<>();
+        while (!level.isEmpty()) {
+            List<UserType> next = new ArrayList<>();
+            boolean found = false;
+            for (UserType type : level) {
+                if (!visited.add(type.getQualifiedName())) {
+                    continue;
+                }
+                for (FunctionDeclaration member : scope.findMembers(type, name)) {
+                    found = true;
+                    if (!overridden.contains(member)) {
+                        result.add(member);
+                    }
+                    if (member instanceof MethodDeclaration method) {
+                        overridden.addAll(method.getOverriddenFrom());
+                    }
+                }
+                next.addAll(scope.typeHierarchy().directParents(type));
+            }
+            if (found && memberNameHidesInherited()) {
+                break;
+            }
+            level = next;
+        }
+        return result;
     }
 
     /**

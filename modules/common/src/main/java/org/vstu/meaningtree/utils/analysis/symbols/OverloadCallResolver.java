@@ -302,7 +302,7 @@ public final class OverloadCallResolver {
         }
         if (call instanceof MethodCall methodCall) {
             Receiver receiver = receiver(info, methodCall.getObject());
-            List<FunctionDeclaration> members = membersOf(receiver.searchFrom(), methodCall.getFunctionName());
+            List<FunctionDeclaration> members = semantics.findMethods(scope, receiver.searchFrom(), methodCall.getFunctionName());
             // Через имя класса вызывается только статический метод: в Java иначе не скомпилируется,
             // а в Python A.f(obj) передаёт self явно, и аргументы с параметрами разъехались бы.
             return receiver.className() ? members.stream().filter(OverloadCallResolver::isStatic).toList() : members;
@@ -312,7 +312,7 @@ public final class OverloadCallResolver {
             // C++ A::f(): поиск в названном классе. Внутри метода потомка так вызывается и
             // нестатический метод предка (без диспетчеризации), поэтому статичность не проверяется.
             return scope.findType(qualified.getScope()).orElse(null) instanceof UserType owner
-                    ? membersOf(List.of(owner), qualified.getMember())
+                    ? findMethods(owner, qualified.getMember())
                     : List.of();
         }
         if (call instanceof FunctionCall functionCall && functionCall.hasFunctionName()) {
@@ -323,7 +323,7 @@ public final class OverloadCallResolver {
             ClassDefinition enclosingClass = nearestParent(info, ClassDefinition.class);
             if (enclosingClass != null && semantics.bareCallSeesClassMembers()) {
                 List<FunctionDeclaration> members =
-                        membersOf(List.of(enclosingClass.getDeclaration().getTypeNode()), name);
+                        findMethods(enclosingClass.getDeclaration().getTypeNode(), name);
                 if (!members.isEmpty()) {
                     return members;
                 }
@@ -382,53 +382,9 @@ public final class OverloadCallResolver {
         return declaration.getModifiers().contains(DeclarationModifier.STATIC);
     }
 
-    /**
-     * Одноимённые члены типа и его предков: унаследованный метод тоже вызывается по этому имени.
-     * <p>
-     * Предки обходятся по уровням, от ближних к дальним. Метод предка, переопределённый методом
-     * потомка ({@link MethodDeclaration#getOverriddenFrom()}), кандидатом не становится: по этому
-     * имени и сигнатуре у объекта есть только переопределение. Останься оба, у {@code b.f()}
-     * было бы два равных кандидата, и вызов остался бы несвязанным.
-     * <p>
-     * Если язык скрывает одноимённые члены предков
-     * ({@link OverloadSemantics#memberNameHidesInherited()}), обход останавливается на первом
-     * уровне, где имя нашлось.
-     */
-    @NotNull
-    private List<FunctionDeclaration> membersOf(@NotNull List<UserType> firstLevel, @Nullable SimpleIdentifier name) {
-        // Класс без типа-узла и вызов без имени — не повод искать: спрашивать таблицу не о чем.
-        List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
-        if (level.isEmpty() || name == null) {
-            return List.of();
-        }
-        List<FunctionDeclaration> result = new ArrayList<>();
-        Set<FunctionDeclaration> overridden = new HashSet<>();
-        Set<Identifier> visited = new HashSet<>();
-        while (!level.isEmpty()) {
-            List<UserType> next = new ArrayList<>();
-            boolean found = false;
-            for (UserType type : level) {
-                if (!visited.add(type.getQualifiedName())) {
-                    continue;
-                }
-                for (FunctionDeclaration member : scope.findMembers(type, name)) {
-                    found = true;
-                    if (!overridden.contains(member)) {
-                        result.add(member);
-                    }
-                    // И скрытый метод передаёт дальше свои связи: C.f → B.f → A.f
-                    if (member instanceof MethodDeclaration method) {
-                        overridden.addAll(method.getOverriddenFrom());
-                    }
-                }
-                next.addAll(scope.typeHierarchy().directParents(type));
-            }
-            if (found && semantics.memberNameHidesInherited()) {
-                break;
-            }
-            level = next;
-        }
-        return result;
+    /** Available methods before argument matching and overload selection. */
+    public List<FunctionDeclaration> findMethods(@NotNull UserType type, @NotNull SimpleIdentifier name) {
+        return semantics.findMethods(scope, type, name);
     }
 
     /**

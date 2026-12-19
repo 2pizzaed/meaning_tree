@@ -6,6 +6,7 @@ import org.vstu.meaningtree.iterators.utils.TreeNode;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
+import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ public class ObjectNewExpression extends NewExpression implements Callable {
     @NodeReference
     @Nullable
     private FunctionDeclaration resolvedDeclaration;
+    private CallResolutionIssue resolutionIssue;
 
     @Override
     @Nullable
@@ -57,6 +59,19 @@ public class ObjectNewExpression extends NewExpression implements Callable {
     @Override
     public void setResolvedDeclaration(@Nullable FunctionDeclaration declaration) {
         this.resolvedDeclaration = declaration;
+        if (declaration != null) resolutionIssue = null;
+    }
+
+    @Override
+    @Nullable
+    public CallResolutionIssue getResolutionIssue() {
+        return resolutionIssue;
+    }
+
+    @Override
+    public void setResolutionIssue(@Nullable CallResolutionIssue issue) {
+        resolutionIssue = issue;
+        if (issue != null) resolvedDeclaration = null;
     }
 
     // anonymous classes unsupported
@@ -81,6 +96,7 @@ public class ObjectNewExpression extends NewExpression implements Callable {
         obj.constructorArguments = new ArrayList<>(constructorArguments.stream().map(Expression::clone).toList());
         // Клон — это ещё не разобранный вызов: результат прежнего анализа к нему не относится.
         obj.resolvedDeclaration = null;
+        obj.resolutionIssue = null;
         return obj;
     }
 }

@@ -7,6 +7,7 @@ import org.vstu.meaningtree.iterators.utils.NodeReference;
 import org.vstu.meaningtree.iterators.utils.TreeNode;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
+import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
 import org.vstu.meaningtree.nodes.expressions.ParenthesizedExpression;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.other.MemberAccess;
@@ -33,6 +34,7 @@ public class FunctionCall extends Expression implements Callable {
     @NodeReference
     @Nullable
     private FunctionDeclaration resolvedDeclaration;
+    private CallResolutionIssue resolutionIssue;
 
     @Override
     @Nullable
@@ -43,6 +45,19 @@ public class FunctionCall extends Expression implements Callable {
     @Override
     public void setResolvedDeclaration(@Nullable FunctionDeclaration declaration) {
         this.resolvedDeclaration = declaration;
+        if (declaration != null) resolutionIssue = null;
+    }
+
+    @Override
+    @Nullable
+    public CallResolutionIssue getResolutionIssue() {
+        return resolutionIssue;
+    }
+
+    @Override
+    public void setResolutionIssue(@Nullable CallResolutionIssue issue) {
+        resolutionIssue = issue;
+        if (issue != null) resolvedDeclaration = null;
     }
 
     public Expression getFunction() {
@@ -105,6 +120,7 @@ public class FunctionCall extends Expression implements Callable {
         obj.arguments = new ArrayList<>(arguments.stream().map(Expression::clone).toList());
         // Клон — это ещё не разобранный вызов: результат прежнего анализа к нему не относится.
         obj.resolvedDeclaration = null;
+        obj.resolutionIssue = null;
         return obj;
     }
 

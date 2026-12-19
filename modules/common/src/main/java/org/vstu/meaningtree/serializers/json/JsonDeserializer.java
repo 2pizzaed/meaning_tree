@@ -2060,6 +2060,10 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
         }
         JsonElement resolvedId = json.get("resolved_declaration_id");
         if (resolvedId == null || resolvedId.isJsonNull()) {
+            if (json.has("resolution_issue") && !json.get("resolution_issue").isJsonNull()) {
+                call.setResolutionIssue(org.vstu.meaningtree.nodes.enums.CallResolutionIssue.valueOf(
+                        json.get("resolution_issue").getAsString()));
+            }
             return;
         }
         pendingResolvedDeclarations.put(call, resolvedId.getAsLong());

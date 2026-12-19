@@ -951,6 +951,21 @@ public class JSONSerializerTests {
         }
     }
 
+    @Test
+    void unresolvedCallIssueSurvivesJsonRoundTrip() {
+        var call = new org.vstu.meaningtree.nodes.expressions.calls.FunctionCall(new SimpleIdentifier("f"));
+        var serializer = new JsonSerializer();
+        assertFalse(serializer.serialize(call).has("resolution_issue"));
+        call.setResolutionIssue(org.vstu.meaningtree.nodes.enums.CallResolutionIssue.AMBIGUOUS);
+        JsonObject json = serializer.serialize(call);
+        assertEquals("AMBIGUOUS", json.get("resolution_issue").getAsString());
+        assertFalse(json.has("resolved_declaration_id"));
+        var restored = (org.vstu.meaningtree.nodes.expressions.calls.FunctionCall) new JsonDeserializer().deserialize(json);
+        assertEquals(call.getResolutionIssue(), restored.getResolutionIssue());
+        assertEquals(call, restored);
+        assertNull(call.clone().getResolutionIssue());
+    }
+
     private static void collectEstimates(JsonElement element, List<JsonObject> out) {
         if (element instanceof JsonObject object) {
             if (object.has("value_estimate")) {

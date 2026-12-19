@@ -3,6 +3,7 @@ package org.vstu.meaningtree.nodes.interfaces;
 import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.nodes.Expression;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
+import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
 
 import java.util.List;
 
@@ -30,4 +31,9 @@ public interface Callable {
      * ссылку не выводит.
      */
     void setResolvedDeclaration(@Nullable FunctionDeclaration declaration);
+
+    @Nullable
+    CallResolutionIssue getResolutionIssue();
+
+    void setResolutionIssue(@Nullable CallResolutionIssue issue);
 }

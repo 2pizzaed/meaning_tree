@@ -58,14 +58,18 @@ public interface OverloadSemantics {
     }
 
     /** Available methods before argument matching and overload selection. */
-    default List<FunctionDeclaration> findMethods(ScopeTable scope, UserType type, SimpleIdentifier name) {
+    default MethodSearchResult findMethods(ScopeTable scope, UserType type, SimpleIdentifier name) {
         return findMethods(scope, List.of(type), name);
     }
 
-    default List<FunctionDeclaration> findMethods(ScopeTable scope, List<UserType> firstLevel, SimpleIdentifier name) {
+    default MethodSearchResult findSuperMethods(ScopeTable scope, UserType enclosing, SimpleIdentifier name) {
+        return findMethods(scope, List.copyOf(scope.typeHierarchy().directParents(enclosing)), name);
+    }
+
+    default MethodSearchResult findMethods(ScopeTable scope, List<UserType> firstLevel, SimpleIdentifier name) {
         List<UserType> level = firstLevel.stream().filter(Objects::nonNull).toList();
         if (level.isEmpty() || name == null) {
-            return List.of();
+            return MethodSearchResult.empty();
         }
         List<FunctionDeclaration> result = new ArrayList<>();
         Set<FunctionDeclaration> overridden = new HashSet<>();
@@ -93,7 +97,7 @@ public interface OverloadSemantics {
             }
             level = next;
         }
-        return result;
+        return new MethodSearchResult(result);
     }
 
     /**

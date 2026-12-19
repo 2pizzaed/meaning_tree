@@ -10,6 +10,7 @@ import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
@@ -173,6 +174,7 @@ class OverloadCallResolverTests {
                 """);
 
         assertNull(callsNamed(tree, "somethingOutside").getFirst().getResolvedDeclaration());
+        assertNull(callsNamed(tree, "somethingOutside").getFirst().getResolutionIssue());
     }
 
     @Test
@@ -293,6 +295,7 @@ class OverloadCallResolverTests {
                 """);
 
         assertNull(callsNamed(tree, "f").getFirst().getResolvedDeclaration());
+        assertEquals(CallResolutionIssue.AMBIGUOUS, callsNamed(tree, "f").getFirst().getResolutionIssue());
     }
 
     /** Литерал {@code 1.5} в C++ — {@code double}, а не {@code float}. */

@@ -36,6 +36,8 @@ import org.vstu.meaningtree.nodes.expressions.identifiers.SelfReference;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
+import org.vstu.meaningtree.nodes.enums.CallResolutionIssue;
+import org.vstu.meaningtree.utils.scopes.MethodSearchResult;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
@@ -91,7 +93,9 @@ public final class OverloadCallResolver {
                 continue;
             }
             withSiteScope(info, () -> {
-                call.setResolvedDeclaration(resolveCall(info).orElse(null));
+                Resolution result = resolve(info);
+                call.setResolvedDeclaration(result.declaration());
+                call.setResolutionIssue(result.issue());
                 return null;
             });
         }
@@ -107,17 +111,33 @@ public final class OverloadCallResolver {
      * @return пусто, если подходящего кандидата нет или их несколько
      */
     public Optional<FunctionDeclaration> resolveCall(@NotNull NodeInfo info) {
+        return Optional.ofNullable(resolve(info).declaration());
+    }
+
+    private record Resolution(@Nullable FunctionDeclaration declaration, @Nullable CallResolutionIssue issue) {
+        static final Resolution UNKNOWN = new Resolution(null, null);
+    }
+
+    private Resolution resolve(NodeInfo info) {
         if (!(info.node() instanceof Callable call)) {
-            return Optional.empty();
+            return Resolution.UNKNOWN;
         }
 
+        MethodSearchResult search = candidates(info);
+        if (search.issue() != null) {
+            return new Resolution(null, search.issue());
+        }
         List<FunctionDeclaration> applicable = new ArrayList<>();
-        for (FunctionDeclaration declaration : candidates(info)) {
+        for (FunctionDeclaration declaration : search.methods()) {
             if (mapArguments(call.getArguments(), declaration.getArguments()) != null) {
                 applicable.add(declaration);
             }
         }
-        return narrow(call, applicable);
+        Resolution result = narrow(call, applicable);
+        if (result.declaration() != null && search.ambiguousReceivers().contains(result.declaration())) {
+            return new Resolution(null, CallResolutionIssue.AMBIGUOUS);
+        }
+        return result;
     }
 
     /**
@@ -131,9 +151,9 @@ public final class OverloadCallResolver {
      * единственный кандидат, у которого не удалось вывести тип аргумента, был бы отвергнут, и
      * заведомо верная связь потерялась бы из-за неполноты вывода типов.
      */
-    private Optional<FunctionDeclaration> narrow(Callable call, List<FunctionDeclaration> applicable) {
+    private Resolution narrow(Callable call, List<FunctionDeclaration> applicable) {
         if (applicable.size() <= 1) {
-            return applicable.isEmpty() ? Optional.empty() : Optional.of(applicable.getFirst());
+            return applicable.isEmpty() ? Resolution.UNKNOWN : new Resolution(applicable.getFirst(), null);
         }
 
         List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
@@ -142,7 +162,7 @@ public final class OverloadCallResolver {
                 .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, this::isExactMatch))
                 .toList();
         if (exact.size() == 1) {
-            return Optional.of(exact.getFirst());
+            return new Resolution(exact.getFirst(), null);
         }
 
         List<FunctionDeclaration> convertible = applicable.stream()
@@ -150,9 +170,14 @@ public final class OverloadCallResolver {
                         call, argumentTypes, declaration, this::isImplicitlyCompatible))
                 .toList();
         if (convertible.size() <= 1) {
-            return convertible.isEmpty() ? Optional.empty() : Optional.of(convertible.getFirst());
+            return convertible.isEmpty() ? Resolution.UNKNOWN : new Resolution(convertible.getFirst(), null);
         }
-        return mostSpecific(call, argumentTypes, convertible);
+        Optional<FunctionDeclaration> best = mostSpecific(call, argumentTypes, convertible);
+        if (best.isPresent()) return new Resolution(best.get(), null);
+        boolean unknown = argumentTypes.stream().anyMatch(UnknownType.class::isInstance)
+                || convertible.stream().flatMap(d -> mapArguments(call.getArguments(), d.getArguments()).stream())
+                .anyMatch(t -> t == null || t instanceof UnknownType);
+        return unknown ? Resolution.UNKNOWN : new Resolution(null, CallResolutionIssue.AMBIGUOUS);
     }
 
     /**
@@ -285,27 +310,36 @@ public final class OverloadCallResolver {
      * предкам.
      */
     @NotNull
-    private List<FunctionDeclaration> candidates(NodeInfo info) {
+    private MethodSearchResult candidates(NodeInfo info) {
         if (scope.overloadGroups().isEmpty()) {
             // Таблицу не индексировали (OverloadIndexer не запускали) — отбирать по видимости
             // не из чего. Обход дерева здесь заведомо грубее, но лучше, чем отказ от разрешения
             // всех вызовов: TypeConversionAnalyzer вызывается и напрямую, без конвейера.
-            return callableDeclarations.stream().filter(declaration -> matchesCall(info, declaration)).toList();
+            return new MethodSearchResult(callableDeclarations.stream().filter(declaration -> matchesCall(info, declaration)).toList());
         }
 
         Node call = info.node();
         if (call instanceof ConstructorCall constructorCall) {
-            return constructorsOf(constructorCall.getOwner());
+            return new MethodSearchResult(constructorsOf(constructorCall.getOwner()));
         }
         if (call instanceof ObjectNewExpression newExpression) {
-            return constructorsOf(newExpression.getType());
+            return new MethodSearchResult(constructorsOf(newExpression.getType()));
         }
         if (call instanceof MethodCall methodCall) {
             Receiver receiver = receiver(info, methodCall.getObject());
-            List<FunctionDeclaration> members = semantics.findMethods(scope, receiver.searchFrom(), methodCall.getFunctionName());
+            MethodSearchResult members;
+            if (methodCall.getObject() instanceof SuperClassReference) {
+                UserType enclosing = enclosingClassType(info);
+                members = enclosing == null ? MethodSearchResult.empty()
+                        : semantics.findSuperMethods(scope, enclosing, methodCall.getFunctionName());
+            } else {
+                members = receiver.searchFrom().isEmpty() ? MethodSearchResult.empty()
+                        : findMethods(receiver.searchFrom().getFirst(), methodCall.getFunctionName());
+            }
             // Через имя класса вызывается только статический метод: в Java иначе не скомпилируется,
             // а в Python A.f(obj) передаёт self явно, и аргументы с параметрами разъехались бы.
-            return receiver.className() ? members.stream().filter(OverloadCallResolver::isStatic).toList() : members;
+            return receiver.className() && members.issue() == null
+                    ? new MethodSearchResult(members.methods().stream().filter(OverloadCallResolver::isStatic).toList()) : members;
         }
         if (call instanceof FunctionCall functionCall
                 && functionCall.getCallableName() instanceof QualifiedIdentifier qualified) {
@@ -313,7 +347,7 @@ public final class OverloadCallResolver {
             // нестатический метод предка (без диспетчеризации), поэтому статичность не проверяется.
             return scope.findType(qualified.getScope()).orElse(null) instanceof UserType owner
                     ? findMethods(owner, qualified.getMember())
-                    : List.of();
+                    : MethodSearchResult.empty();
         }
         if (call instanceof FunctionCall functionCall && functionCall.hasFunctionName()) {
             SimpleIdentifier name = functionCall.getFunctionName();
@@ -322,17 +356,17 @@ public final class OverloadCallResolver {
             // видно: f() там — всегда функция модуля.
             ClassDefinition enclosingClass = nearestParent(info, ClassDefinition.class);
             if (enclosingClass != null && semantics.bareCallSeesClassMembers()) {
-                List<FunctionDeclaration> members =
+                MethodSearchResult members =
                         findMethods(enclosingClass.getDeclaration().getTypeNode(), name);
-                if (!members.isEmpty()) {
+                if (!members.methods().isEmpty() || members.issue() != null) {
                     return members;
                 }
             }
-            return scope.findVisibleFunctionGroup(name)
+            return new MethodSearchResult(scope.findVisibleFunctionGroup(name)
                     .map(group -> List.copyOf(group.declarations()))
-                    .orElse(List.of());
+                    .orElse(List.of()));
         }
-        return List.of();
+        return MethodSearchResult.empty();
     }
 
     /**
@@ -383,7 +417,7 @@ public final class OverloadCallResolver {
     }
 
     /** Available methods before argument matching and overload selection. */
-    public List<FunctionDeclaration> findMethods(@NotNull UserType type, @NotNull SimpleIdentifier name) {
+    public MethodSearchResult findMethods(@NotNull UserType type, @NotNull SimpleIdentifier name) {
         return semantics.findMethods(scope, type, name);
     }
 

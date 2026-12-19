@@ -718,6 +718,8 @@ public class JsonSerializer implements Serializer<JsonObject> {
         // означает «вызов не разрешён» — законное состояние, а не потерянные данные.
         if (node instanceof Callable callable && callable.getResolvedDeclaration() != null) {
             json.addProperty("resolved_declaration_id", callable.getResolvedDeclaration().getId());
+        } else if (node instanceof Callable callable && callable.getResolutionIssue() != null) {
+            json.addProperty("resolution_issue", callable.getResolutionIssue().name());
         }
 
         // Оценка значения выражения: пишется для любого выражения, а не только для узлов таблицы

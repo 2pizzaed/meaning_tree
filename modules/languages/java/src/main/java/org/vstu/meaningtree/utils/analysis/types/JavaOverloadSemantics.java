@@ -1,9 +1,11 @@
 package org.vstu.meaningtree.utils.analysis.types;
 
+import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
 import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SimpleIdentifier;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.user.Interface;
 import org.vstu.meaningtree.utils.scopes.*;
@@ -13,6 +15,13 @@ import java.util.List;
 
 public final class JavaOverloadSemantics implements OverloadSemantics {
     @Override public boolean allowsOverloading() { return true; }
+
+    @Override
+    public boolean isStrictInvocationConversion(Type argument, Type parameter) {
+        boolean primitiveArgument = argument instanceof ScalarType && !argument.isBoxed();
+        boolean primitiveParameter = parameter instanceof ScalarType && !parameter.isBoxed();
+        return primitiveArgument == primitiveParameter;
+    }
 
     @Override
     public MethodSearchResult findMethods(ScopeTable scope, UserType type, SimpleIdentifier name) {

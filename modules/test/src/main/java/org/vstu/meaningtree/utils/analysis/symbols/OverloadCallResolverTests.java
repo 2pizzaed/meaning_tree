@@ -546,6 +546,69 @@ class OverloadCallResolverTests {
         assertTrue(gParameter.isBoxed(), "Integer совпадает с Integer точно");
     }
 
+    @Test
+    void javaStrictInvocationBeatsBoxingRegardlessOfDeclarationOrder() {
+        String boxing = "static int f(int x, Object y) { return 1; }";
+        String widening = "static int f(long x, long y) { return 2; }";
+        for (String declarations : List.of(boxing + widening, widening + boxing)) {
+            MeaningTree tree = parse(new JavaTranslator(), "class Main {" + declarations
+                    + "static void use() { f(1, 1); } }");
+            FunctionDeclaration declaration = resolved(callsNamed(tree, "f").getFirst());
+            for (var parameter : declaration.getArguments()) {
+                assertEquals(64, assertInstanceOf(IntType.class, parameter.getType()).getBitsize());
+            }
+        }
+    }
+
+    @Test
+    void javaStrictInvocationIncludesInheritedOverloads() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class A {
+                    public int f(long x, long y) { return 2; }
+                    public int g(Object x, Object y) { return 2; }
+                }
+                interface I {
+                    default int f(int x, Object y) { return 1; }
+                    default int g(Integer x, int y) { return 1; }
+                }
+                class B extends A implements I {}
+                class C extends A { public int f(int x, Object y) { return 1; } }
+                class Main {
+                    static void use(B b, C c, Integer x, Integer y) {
+                        b.f(1, 1);
+                        c.f(1, 1);
+                        b.g(x, y);
+                    }
+                }
+                """);
+
+        List<Callable> calls = methodCallsNamed(tree, "f");
+        assertEquals(2, calls.size());
+        for (Callable call : calls) {
+            assertEquals("A", ownerName(resolved(call)));
+        }
+        assertEquals("A", ownerName(resolved(methodCallsNamed(tree, "g").getFirst())));
+    }
+
+    @Test
+    void javaStrictInvocationBeatsUnboxingAndFallsBackToLooseInvocation() {
+        MeaningTree tree = parse(new JavaTranslator(), """
+                class Main {
+                    static int f(Integer x, int y) { return 1; }
+                    static int f(Object x, Object y) { return 2; }
+                    static int g(Integer x, Integer y) { return 1; }
+                    static int g(Object x, Object y) { return 2; }
+                    static void use(Integer x, Integer y) {
+                        f(x, y);
+                        g(1, 1);
+                    }
+                }
+                """);
+
+        assertInstanceOf(ObjectType.class, parameterType(resolved(callsNamed(tree, "f").getFirst())));
+        assertTrue(parameterType(resolved(callsNamed(tree, "g").getFirst())).isBoxed());
+    }
+
     /**
      * {@code Object} — самый общий параметр: класс-предок, расширение числа и упаковка в обёртку
      * лучше него. Уже упакованный аргумент приводится к {@code Object} без распаковки, и Java

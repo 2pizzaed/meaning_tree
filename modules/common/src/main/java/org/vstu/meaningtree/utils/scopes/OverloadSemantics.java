@@ -171,6 +171,11 @@ public interface OverloadSemantics {
                 .toList();
     }
 
+    /** Whether an already compatible argument conversion belongs to the first applicability phase. */
+    default boolean isStrictInvocationConversion(@NotNull Type argument, @NotNull Type parameter) {
+        return true;
+    }
+
     /**
      * Какое из двух допустимых преобразований аргумента язык считает лучшим при выборе
      * перегрузки.
@@ -221,8 +226,7 @@ public interface OverloadSemantics {
             return Long.MAX_VALUE;
         }
         int categoryPenalty = sameCategory(argument, target) ? 0 : 1000;
-        // Java сначала ищет перегрузку без упаковки и распаковки (JLS 15.12.2), поэтому
-        // f(long) для int-аргумента лучше f(Integer): боксинг дороже любого расширения.
+        // Упаковка/распаковка учитывается при сравнении оставшихся кандидатов.
         int boxingPenalty = argument.isBoxed() == target.isBoxed() ? 0 : 10_000;
         int width = destination.getBitsize() - source.getBitsize();
         // Сужение хуже любого расширения: оно теряет значение, а не только точность.

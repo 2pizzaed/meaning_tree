@@ -167,6 +167,13 @@ public final class OverloadCallResolver {
                 .filter(declaration -> allArgumentsMatch(
                         call, argumentTypes, declaration, this::isImplicitlyCompatible))
                 .toList();
+        List<FunctionDeclaration> strict = convertible.stream()
+                .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration,
+                        (argument, parameter, value) -> semantics.isStrictInvocationConversion(argument, parameter)))
+                .toList();
+        if (!strict.isEmpty()) {
+            convertible = strict;
+        }
         if (convertible.size() <= 1) {
             return convertible.isEmpty() ? CallResolution.Unresolved.UNKNOWN : new CallResolution.Resolved(convertible.getFirst());
         }

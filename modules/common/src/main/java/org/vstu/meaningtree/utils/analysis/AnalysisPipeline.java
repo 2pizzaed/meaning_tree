@@ -15,7 +15,6 @@ import org.vstu.meaningtree.utils.analysis.symbols.SymbolResolver;
 import org.vstu.meaningtree.utils.analysis.types.CallResultTypeRefiner;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionAnalyzer;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionReport;
-import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Objects;
@@ -116,9 +115,6 @@ public final class AnalysisPipeline {
      */
     private void resolveCallsAndResultTypes(LanguageBehavior behavior, TypeConversionAnalyzer conversions) {
         new OverloadCallResolver(tree, scope, conversions, behavior.overloadSemantics()).resolveAll();
-        if (behavior.assignmentBinding() != AssignmentBinding.LOCAL) {
-            return;
-        }
         CallResultTypeRefiner refiner = new CallResultTypeRefiner(tree, scope);
         for (int round = 0; round < MAX_RESULT_TYPE_ROUNDS && refiner.refine(); round++) {
             new OverloadCallResolver(tree, scope, conversions, behavior.overloadSemantics()).resolveAll();

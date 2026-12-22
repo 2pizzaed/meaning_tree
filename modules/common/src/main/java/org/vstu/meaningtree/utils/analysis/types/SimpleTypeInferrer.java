@@ -514,7 +514,7 @@ public class SimpleTypeInferrer {
      * из уже присутствующих в дереве узлов (typeHint), и приживление такого узла как есть
      * сделало бы его достижимым из двух мест дерева одновременно.
      */
-    private static void updateRealType(@NotNull HasComputedType node, @NotNull Type inferred) {
+    static void updateRealType(@NotNull HasComputedType node, @NotNull Type inferred) {
         Type current = node.getRealType();
         if (current.equals(inferred)) {
             return;

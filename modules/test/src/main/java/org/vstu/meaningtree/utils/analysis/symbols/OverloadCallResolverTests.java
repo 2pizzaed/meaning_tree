@@ -10,13 +10,16 @@ import org.vstu.meaningtree.languages.PythonTranslator;
 import org.vstu.meaningtree.nodes.Type;
 import org.vstu.meaningtree.nodes.declarations.FunctionDeclaration;
 import org.vstu.meaningtree.nodes.declarations.MethodDeclaration;
+import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
 import org.vstu.meaningtree.nodes.expressions.identifiers.SuperClassReference;
+import org.vstu.meaningtree.nodes.expressions.literals.ArrayLiteral;
 import org.vstu.meaningtree.nodes.expressions.newexpr.ObjectNewExpression;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.types.ObjectType;
+import org.vstu.meaningtree.nodes.types.UnknownType;
 import org.vstu.meaningtree.nodes.types.UserType;
 import org.vstu.meaningtree.nodes.types.builtin.FloatType;
 import org.vstu.meaningtree.nodes.types.builtin.IntType;
@@ -24,6 +27,7 @@ import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -1205,6 +1209,47 @@ class OverloadCallResolverTests {
         List<Callable> calls = methodCallsNamed(tree, "f");
         assertEquals("A", ownerName(resolved(calls.getFirst())));
         assertEquals(CallResolution.Unresolved.AMBIGUOUS, calls.getLast().getResolution());
+    }
+
+    @Test
+    void cppInitializerTypes() {
+        CppTranslator translator = new CppTranslator();
+        MeaningTree tree = parse(translator, """
+                struct B { int f() { return 2; } };
+                struct factory {};
+                int factory() { return 1; }
+                void run() {
+                    B b;
+                    B c{};
+                    B d = B();
+                    double i = b.f();
+                    auto k = b.f();
+                    B arr[2]{};
+                    int j = factory();
+                }
+                """);
+        var variables = new HashMap<String, VariableDeclaration>();
+        for (NodeInfo info : tree) {
+            if (info.node() instanceof VariableDeclaration declaration) {
+                variables.put(declaration.getFirstDeclarator().getIdentifier().toString(), declaration);
+            }
+        }
+        assertFalse(variables.get("b").getFirstDeclarator().hasInitialization());
+        for (String name : List.of("c", "d")) {
+            var variable = variables.get(name).getFirstDeclarator();
+            assertTrue(assertInstanceOf(ObjectNewExpression.class, variable.getRValue()).isStackAllocated());
+            assertEquals("B", assertInstanceOf(UserType.class, variable.getRealType()).getName().toString());
+        }
+        assertInstanceOf(FloatType.class, variables.get("i").getType());
+        assertInstanceOf(IntType.class, variables.get("i").getFirstDeclarator().getRealType());
+        assertInstanceOf(UnknownType.class, variables.get("k").getType());
+        assertInstanceOf(IntType.class, variables.get("k").getFirstDeclarator().getRealType());
+        assertInstanceOf(ArrayLiteral.class, variables.get("arr").getFirstDeclarator().getRValue());
+        assertInstanceOf(FunctionCall.class, variables.get("j").getFirstDeclarator().getRValue());
+        String rendered = translator.getCode(tree);
+        assertTrue(rendered.contains("c{}"));
+        assertTrue(rendered.contains("d = B()") || rendered.contains("d{}"));
+        assertFalse(rendered.contains("new B"));
     }
 
     private static String ownerName(FunctionDeclaration declaration) {

@@ -2102,7 +2102,9 @@ public class CppViewer extends LanguageViewer {
                 && objectNew.isStackAllocated()
                 && !(rValue instanceof PlacementNewExpression)) {
             if (objectNew.getConstructorArguments().isEmpty()) {
-                return variableName.concat(arrayDeclarator);
+                return type.equals(objectNew.getType())
+                        ? variableName + "{}"
+                        : variableName + " = " + toString(objectNew);
             }
             return "%s%s(%s)".formatted(variableName, arrayDeclarator,
                     toStringArguments(objectNew.getConstructorArguments()));

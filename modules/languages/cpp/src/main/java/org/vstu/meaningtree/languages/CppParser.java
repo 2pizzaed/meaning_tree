@@ -2014,6 +2014,14 @@ public class CppParser extends LanguageParser {
             return new MemoryFreeCall(arguments.getFirst());
         }
 
+        if (arguments.isEmpty() && functionName instanceof SimpleIdentifier name) {
+            var scope = ctx.getScopeTable();
+            if (scope.getVariableType(name) == null
+                    && scope.findDeclaration(name, FunctionDeclaration.class).isEmpty()
+                    && scope.findDeclaration(name, ClassDeclaration.class).orElse(null) instanceof ClassDeclaration cls) {
+                return fromStackAllocation(tsArguments, cls.getTypeNode());
+            }
+        }
         return new FunctionCall(functionName, arguments);
     }
 
@@ -2372,7 +2380,9 @@ public class CppParser extends LanguageParser {
             TSNode tsValue = tsDeclarator.getChildByFieldName("value");
 
             SimpleIdentifier variableName = (SimpleIdentifier) parseTSNode(tsVariableName);
-            Expression value = tsValue.getType().equals("argument_list")
+            boolean emptyObjectList = type instanceof UserType && tsValue.getType().equals("initializer_list")
+                    && getNamedChildCountWithoutExtras(tsValue) == 0;
+            Expression value = tsValue.getType().equals("argument_list") || emptyObjectList
                     ? fromStackAllocation(tsValue, type)
                     : (Expression) parseTSNode(tsValue);
             if (value instanceof PlainCollectionLiteral col) {

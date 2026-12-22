@@ -759,7 +759,8 @@ public class CppTokenizer extends LanguageTokenizer {
             case ObjectNewExpression objNew -> {
                 TokenList lst = tokenizeExtended(newExpr.getType());
                 String typeName = lst.stream().map((Token t) -> t.value).collect(Collectors.joining(" "));
-                OperatorToken newTok = getOperatorByTokenName("new").clone("new " + typeName + "(");
+                String prefix = objNew.isStackAllocated() ? "" : "new ";
+                OperatorToken newTok = getOperatorByTokenName("new").clone(prefix + typeName + "(");
                 result.add(newTok);
                 for (Expression expr : objNew.getConstructorArguments()) {
                     TokenGroup operand = tokenizeExtended(expr, result);

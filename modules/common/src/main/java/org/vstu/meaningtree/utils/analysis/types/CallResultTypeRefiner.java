@@ -8,12 +8,13 @@ import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.VariableDeclarator;
 import org.vstu.meaningtree.nodes.interfaces.Callable;
 import org.vstu.meaningtree.nodes.types.UnknownType;
+import org.vstu.meaningtree.utils.scopes.AssignmentBinding;
 import org.vstu.meaningtree.utils.scopes.ScopeTable;
 
 import java.util.Objects;
 
 /**
- * Тип неявного объявления, инициализированного вызовом, который разрешился только после разбора.
+ * Уточняет тип результата вызова после разрешения перегрузок.
  * <p>
  * Python-парсер выводит тип {@code q = p.moved(1)} сразу при разборе, когда вызов метода ещё не
  * связан с декларацией: метод виден по владельцу, а не лексически, и по имени его не найти. Тип
@@ -21,7 +22,7 @@ import java.util.Objects;
  * {@code OverloadCallResolver} — уже после разбора. Этот проход повторяет вывод для таких
  * объявлений.
  * <p>
- * Касается только языков, где объявление вводит присваивание ({@code AssignmentBinding.LOCAL}):
+ * Тип самой переменной меняется только в языках, где объявление вводит присваивание ({@code AssignmentBinding.LOCAL}):
  * там {@link UnknownType} объявления означает «тип не выведен». В Java и C++ он означает явный
  * {@code var} / {@code auto}, и его нужно сохранить.
  */
@@ -39,41 +40,45 @@ public final class CallResultTypeRefiner {
         boolean changed = false;
         for (NodeInfo info : tree) {
             if (info.node() instanceof VariableDeclaration declaration) {
-                changed |= refine(declaration, info);
+                changed |= scope.inScopeOf(info, () -> refine(declaration));
             }
         }
         return changed;
     }
 
-    private boolean refine(VariableDeclaration declaration, NodeInfo info) {
-        if (!(declaration.getType() instanceof UnknownType)
-                || declaration.getDeclarators().length != 1) {
-            return false;
-        }
-        VariableDeclarator declarator = declaration.getFirstDeclarator();
-        // Только вызов: вывод для него не имеет побочных эффектов, в отличие от выражений,
-        // по которым SimpleTypeInferrer дописывает типы операндов в таблицу
-        if (!(declarator.getRValue() instanceof Callable)) {
-            return false;
-        }
-        return scope.inScopeOf(info, () -> {
-            Type known = scope.getVariableType(declarator.getIdentifier());
-            if (known != null && !(known instanceof UnknownType)) {
-                // Имя уже получило тип по другому присваиванию: его не перебиваем
-                return false;
+    private boolean refine(VariableDeclaration declaration) {
+        VariableDeclarator[] declarators = declaration.getDeclarators();
+        boolean inferVariable = scope.getAssignmentBinding() == AssignmentBinding.LOCAL
+                && declaration.getType() instanceof UnknownType && declarators.length == 1;
+        for (VariableDeclarator declarator : declarators) {
+            if (!(declarator.getRValue() instanceof Callable call)) {
+                continue;
+            }
+            if (!inferVariable && (call.getResolvedDeclaration() == null
+                    || !(declarator.getRealType() instanceof UnknownType))) {
+                continue;
             }
             Type inferred = SimpleTypeInferrer.inference(declarator.getRValue(), scope);
             if (inferred instanceof UnknownType) {
+                continue;
+            }
+            if (declarator.getRealType() instanceof UnknownType) {
+                SimpleTypeInferrer.updateRealType(declarator, inferred);
+            }
+            if (!inferVariable) {
+                continue;
+            }
+            // Имя уже могло получить тип по другому присваиванию.
+            Type known = scope.getVariableType(declarator.getIdentifier());
+            if (known != null && !(known instanceof UnknownType)) {
                 return false;
             }
             Type type = (Type) inferred.freshClone();
             type.remap(declaration.getType());
             declaration.setType(type);
-            if (declarator.getRealType() instanceof UnknownType) {
-                declarator.setRealType((Type) inferred.freshClone());
-            }
             scope.changeVariableType(declarator.getIdentifier(), (Type) inferred.freshClone(), false);
             return true;
-        });
+        }
+        return false;
     }
 }

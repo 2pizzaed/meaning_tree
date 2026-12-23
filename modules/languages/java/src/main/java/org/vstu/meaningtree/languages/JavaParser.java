@@ -249,6 +249,7 @@ public class JavaParser extends LanguageParser {
         Statement body = (Statement) parseTSNode(node.getChildByFieldName("body"));
 
         VariableDeclaration varDecl = new VariableDeclaration(type, iterVarId);
+        applyReadOnlyModifier(node, varDecl);
 
         return new ForEachLoop(varDecl, iterable, body);
     }
@@ -419,6 +420,7 @@ public class JavaParser extends LanguageParser {
                     (SimpleIdentifier) parseTSNode(name),
                     (Expression) parseTSNode(resource.getChildByFieldName("value"))
             );
+            applyReadOnlyModifier(resource, declaration);
             // Обычный путь наполнения области (BodyConstructor) видит только узлы тела,
             // а ресурс лежит в заголовке конструкции — регистрируем его отдельно
             ctx.getScopeTable().registerVariable(declaration);
@@ -940,15 +942,20 @@ public class JavaParser extends LanguageParser {
     }
 
     private DeclarationArgument fromFormalParameter(TSNode node) {
+        DeclarationArgument parameter;
         if (node.getType().equals("spread_parameter")) {
-            Type type = fromTypeTSNode(getNamedChildWithoutExtras(node, 0));
-            SimpleIdentifier name = (SimpleIdentifier) fromIdentifierTSNode(getNamedChildWithoutExtras(node, 1)
+            int offset = getNamedChildWithoutExtras(node, 0).getType().equals("modifiers") ? 1 : 0;
+            Type type = fromTypeTSNode(getNamedChildWithoutExtras(node, offset));
+            SimpleIdentifier name = (SimpleIdentifier) fromIdentifierTSNode(getNamedChildWithoutExtras(node, offset + 1)
                     .getChildByFieldName("name"));
-            return DeclarationArgument.listUnpacking(type, name);
+            parameter = DeclarationArgument.listUnpacking(type, name);
+        } else {
+            Type type = fromTypeTSNode(node.getChildByFieldName("type"));
+            SimpleIdentifier name = (SimpleIdentifier) fromIdentifierTSNode(node.getChildByFieldName("name"));
+            parameter = new DeclarationArgument(type, name, null);
         }
-        Type type = fromTypeTSNode(node.getChildByFieldName("type"));
-        SimpleIdentifier name = (SimpleIdentifier) fromIdentifierTSNode(node.getChildByFieldName("name"));
-        return new DeclarationArgument(type, name,null);
+        applyReadOnlyModifier(node, parameter);
+        return parameter;
     }
 
     private StringLiteral fromStringLiteralTSNode(TSNode node) {
@@ -963,18 +970,9 @@ public class JavaParser extends LanguageParser {
     }
 
     private FieldDeclaration fromFieldDeclarationTSNode(TSNode node) {
-        int currentChildIndex = 0;
-
-        List<Annotation> annotations = new ArrayList<>();
-        List<DeclarationModifier> modifiers = new ArrayList<>();
-        if (node.getChild(currentChildIndex).getType().equals("modifiers")) {
-            modifiers.addAll(fromModifiers(annotations, node.getChild(currentChildIndex)));
-        }
-
-        modifiers.remove(DeclarationModifier.FINAL);
         VariableDeclaration declaration = fromVariableDeclarationTSNode(node);
-        var result = new FieldDeclaration(declaration.getType(), modifiers, declaration.getDeclarators());
-        result.setAnnotations(annotations);
+        var result = declaration.makeField(declaration.getModifiers());
+        result.setAnnotations(declaration.getAnnotations());
         return result;
     }
 
@@ -1767,20 +1765,7 @@ public class JavaParser extends LanguageParser {
     }
 
     private VariableDeclaration fromVariableDeclarationTSNode(TSNode node) {
-        List<DeclarationModifier> modifiers = new ArrayList<>();
-        List<Annotation> annotations = new ArrayList<>();
-        TSNode possibleModifiers = node.getChild(0);
-        if (possibleModifiers.getType().equals("modifiers")) {
-            modifiers.addAll(fromModifiers(annotations, possibleModifiers));
-        }
-
         Type type = fromTypeTSNode(node.getChildByFieldName("type"));
-
-        // final у переменной и поля — это константность значения, а не отдельный модификатор:
-        // так же записывается const в C++. Иначе final хранился дважды и дважды печатался
-        if (modifiers.contains(DeclarationModifier.FINAL)) {
-            type.setConst(true);
-        }
 
         List<VariableDeclarator> declarators = new ArrayList<>();
 
@@ -1794,10 +1779,29 @@ public class JavaParser extends LanguageParser {
             declarators.add(decl);
         }
 
-        // Локальная переменная остаётся переменной и с модификатором: final уже в типе
         var decl = new VariableDeclaration(type, declarators);
+        TSNode first = getNamedChildWithoutExtras(node, 0);
+        List<Annotation> annotations = new ArrayList<>();
+        if (first.getType().equals("modifiers")) {
+            List<DeclarationModifier> modifiers = fromModifiers(annotations, first);
+            Collections.replaceAll(modifiers, DeclarationModifier.FINAL, DeclarationModifier.READONLY);
+            decl.setModifiers(modifiers);
+        }
         decl.setAnnotations(annotations);
         return decl;
+    }
+
+    private void applyReadOnlyModifier(TSNode node, Declaration declaration) {
+        TSNode first = getNamedChildWithoutExtras(node, 0);
+        if (!first.getType().equals("modifiers")) {
+            return;
+        }
+        for (int i = 0; i < first.getChildCount(); i++) {
+            if (first.getChild(i).getType().equals("final")) {
+                declaration.addModifiers(DeclarationModifier.READONLY);
+                return;
+            }
+        }
     }
 
     private Node fromProgramTSNode(TSNode node) {

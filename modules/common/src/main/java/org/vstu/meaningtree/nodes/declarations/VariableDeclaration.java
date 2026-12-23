@@ -64,12 +64,13 @@ public class VariableDeclaration extends Declaration implements HasInitializatio
         if (o == null || getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
         VariableDeclaration that = (VariableDeclaration) o;
-        return Objects.equals(type, that.type) && Objects.equals(variableDeclaratorList, that.variableDeclaratorList);
+        return modifiers.equals(that.modifiers) && Objects.equals(type, that.type)
+                && Objects.equals(variableDeclaratorList, that.variableDeclaratorList);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), type, variableDeclaratorList);
+        return Objects.hash(super.hashCode(), type, variableDeclaratorList, modifiersHashCode());
     }
 
     public VariableDeclaration clone() {

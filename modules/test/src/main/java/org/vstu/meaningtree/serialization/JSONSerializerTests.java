@@ -1022,6 +1022,44 @@ public class JSONSerializerTests {
     }
 
     @Test
+    void javaFinalBindingsSurviveJsonWithoutQualifyingTheType() {
+        var java = new JavaTranslator(CONFIG);
+        MeaningTree tree = java.getMeaningTree("""
+                class Box {
+                    static final int LIMIT = 3;
+                    final void run(@SuppressWarnings("unused") final Box other, final int... values) {
+                        final Box alias = other;
+                        for (final int value : values) {}
+                    }
+                }
+                """);
+        JsonObject json = new JsonSerializer().serialize(tree);
+        MeaningTree restored = new JsonDeserializer().deserializeTree(json);
+        MethodDeclaration method = findMethodNode(restored, "run", "Box");
+        assertTrue(method.getModifiers().contains(DeclarationModifier.FINAL));
+        assertFalse(method.getModifiers().contains(DeclarationModifier.READONLY));
+        assertEquals(2, method.getArguments().size());
+        for (var argument : method.getArguments()) {
+            assertEquals(List.of(DeclarationModifier.READONLY), argument.getModifiers());
+            assertFalse(argument.getElementType().isConst());
+        }
+        var variables = nodesOf(restored, VariableDeclaration.class);
+        assertEquals(3, variables.size());
+        for (VariableDeclaration variable : variables) {
+            assertTrue(variable.getModifiers().contains(DeclarationModifier.READONLY));
+            assertFalse(variable.getModifiers().contains(DeclarationModifier.FINAL));
+            assertFalse(variable.getType().isConst());
+        }
+        String code = java.getCode(restored);
+        assertTrue(code.contains("static final int LIMIT"), code);
+        assertTrue(code.contains("final Box other"), code);
+        assertTrue(code.contains("final int ... values"), code);
+        assertTrue(code.contains("final Box alias"), code);
+        assertTrue(code.contains("final int value : values"), code);
+        assertFalse(code.contains("final final"), code);
+    }
+
+    @Test
     void cppConstMethodSurvivesJsonRoundTrip() {
         MeaningTree tree = new CppTranslator(CONFIG).getMeaningTree("""
                 struct A {

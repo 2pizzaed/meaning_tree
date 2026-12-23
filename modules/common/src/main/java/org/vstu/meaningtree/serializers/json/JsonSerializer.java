@@ -1366,13 +1366,9 @@ public class JsonSerializer implements Serializer<JsonObject> {
     private JsonObject serializeVariableDeclaration(@NotNull VariableDeclaration stmt) {
         JsonObject json = new JsonObject();
 
-        if (stmt instanceof FieldDeclaration decl) {
-            json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(stmt));
-            JsonArray modifiers = new JsonArray();
-            for (var t : decl.getModifiers()) modifiers.add(enumToValue(t));
-            json.add("modifiers", modifiers);
-        } else {
-            json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(stmt));
+        json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(stmt));
+        if (stmt instanceof FieldDeclaration || !stmt.getModifiers().isEmpty()) {
+            json.add("modifiers", serializeModifiers(stmt));
         }
 
         JsonArray declarators = new JsonArray();
@@ -2564,9 +2560,18 @@ public class JsonSerializer implements Serializer<JsonObject> {
     }
 
     @NotNull
+    private JsonArray serializeModifiers(Declaration declaration) {
+        JsonArray modifiers = new JsonArray();
+        for (var modifier : declaration.getModifiers()) modifiers.add(enumToValue(modifier));
+        return modifiers;
+    }
+
     private JsonObject serializeDeclarationArgument(@NotNull DeclarationArgument arg) {
         JsonObject json = new JsonObject();
         json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(arg));
+        if (!arg.getModifiers().isEmpty()) {
+            json.add("modifiers", serializeModifiers(arg));
+        }
         json.add("target_type", serialize(arg.getElementType()));
         json.add("initial", serialize(arg.getInitialExpression()));
         json.addProperty("is_dict_unpacking", arg.isDictUnpacking());
@@ -2623,9 +2628,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
     private JsonObject serializeEnumDeclaration(@NotNull EnumDeclaration decl) {
         JsonObject json = new JsonObject();
         json.addProperty("type", JsonNodeTypeClassMapper.getTypeForNode(decl));
-        JsonArray modifiers = new JsonArray();
-        for (var t : decl.getModifiers()) modifiers.add(enumToValue(t));
-        json.add("modifiers", modifiers);
+        json.add("modifiers", serializeModifiers(decl));
         json.add("name", serialize(decl.getName()));
         JsonArray constants = new JsonArray();
         for (EnumConstantDeclaration constant : decl.getConstants()) {
@@ -2681,9 +2684,7 @@ public class JsonSerializer implements Serializer<JsonObject> {
         JsonArray anno = new JsonArray();
         for (var t : decl.getAnnotations()) anno.add(serialize(t));
         json.add("annotations", anno);
-        JsonArray modifiers = new JsonArray();
-        for (var t : decl.getModifiers()) modifiers.add(enumToValue(t));
-        json.add("modifiers", modifiers);
+        json.add("modifiers", serializeModifiers(decl));
         JsonArray targets = new JsonArray();
         for (var t : decl.getArguments()) targets.add(serialize(t));
         json.add("arguments", targets);

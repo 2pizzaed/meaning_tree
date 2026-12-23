@@ -81,6 +81,7 @@ import org.vstu.meaningtree.nodes.statements.loops.control.BreakStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.ContinueStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.GotoStatement;
 import org.vstu.meaningtree.nodes.statements.loops.control.JumpStatement;
+import org.vstu.meaningtree.nodes.interfaces.ScalarType;
 import org.vstu.meaningtree.nodes.types.GenericUserType;
 import org.vstu.meaningtree.nodes.types.NoReturn;
 import org.vstu.meaningtree.nodes.types.ObjectType;
@@ -782,8 +783,7 @@ public class CppViewer extends LanguageViewer {
 
     private String toStringFieldDeclaration(FieldDeclaration declaration) {
         String prefix = declaration.getModifiers().contains(DeclarationModifier.STATIC) ? "static " : "";
-        return prefix + toString(
-                new VariableDeclaration(declaration.getType(), declaration.getDeclarators()).remap(declaration));
+        return prefix + toStringVariableDeclaration(declaration);
     }
 
     private String toStringDeclarationArgument(DeclarationArgument parameter) {
@@ -801,7 +801,7 @@ public class CppViewer extends LanguageViewer {
             return "%s %s%s".formatted(toString(array.getItemType()), toString(parameter.getName()),
                     toString(array.getShape()));
         }
-        String type = toString(parameter.getType());
+        String type = readOnlyPrefix(parameter, parameter.getType()) + toString(parameter.getType());
         String name = toString(parameter.getName());
         return "%s %s".formatted(type, name);
     }
@@ -2117,10 +2117,17 @@ public class CppViewer extends LanguageViewer {
     }
 
     @NotNull
+    private static String readOnlyPrefix(Declaration declaration, Type type) {
+        // Java final фиксирует ссылку, но не запрещает менять сам объект.
+        return type instanceof ScalarType && !type.isConst()
+                && declaration.getModifiers().contains(DeclarationModifier.READONLY) ? "const " : "";
+    }
+
     private String toStringVariableDeclaration(@NotNull VariableDeclaration variableDeclaration) {
         StringBuilder builder = new StringBuilder();
 
         Type declarationType = variableDeclaration.getType();
+        builder.append(readOnlyPrefix(variableDeclaration, declarationType));
         boolean useHeapArrayAllocation = usesHeapArrayAllocation(variableDeclaration);
         String type;
         if (isCharBufferString(declarationType)) {

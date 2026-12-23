@@ -4,6 +4,7 @@ import org.jetbrains.annotations.Nullable;
 import org.vstu.meaningtree.MeaningTree;
 import org.vstu.meaningtree.iterators.utils.NodeInfo;
 import org.vstu.meaningtree.nodes.Expression;
+import org.vstu.meaningtree.nodes.enums.DeclarationModifier;
 import org.vstu.meaningtree.nodes.Node;
 import org.vstu.meaningtree.nodes.declarations.FieldDeclaration;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
@@ -104,8 +105,7 @@ public class ExpressionValueEvaluator {
             if (!(info.node() instanceof VariableDeclaration declaration) || isClassMember(declaration)) {
                 continue;
             }
-            boolean known = (declaration.getType() != null && declaration.getType().isConst())
-                    || scopeRootOf(declaration).isPresent();
+            boolean known = isReadOnly(declaration) || scopeRootOf(declaration).isPresent();
             for (VariableDeclarator declarator : declaration.getDeclarators()) {
                 declarator.setEffectivelyConstant(known
                         ? isEffectivelyConstant(declaration, declarator.getIdentifier(), MutationScanner.Mode.SCALAR)
@@ -404,12 +404,17 @@ public class ExpressionValueEvaluator {
     public boolean isEffectivelyConstant(VariableDeclaration declaration,
                                          SimpleIdentifier identifier,
                                          MutationScanner.Mode mode) {
-        if (declaration.getType() != null && declaration.getType().isConst()) {
+        if (isReadOnly(declaration)) {
             return true;
         }
         return scopeRootOf(declaration)
                 .map(root -> !summaryOf(root, mode).mayModifyBesidesItsDeclaration(identifier.getName()))
                 .orElse(false);
+    }
+
+    private static boolean isReadOnly(VariableDeclaration declaration) {
+        return declaration.getModifiers().contains(DeclarationModifier.READONLY)
+                || declaration.getType() != null && declaration.getType().isConst();
     }
 
     private boolean isClassMember(VariableDeclaration declaration) {

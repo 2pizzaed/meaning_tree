@@ -106,14 +106,14 @@ public class DeclarationArgument extends Declaration {
         if (o == null || getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
         DeclarationArgument that = (DeclarationArgument) o;
-        return isListUnpacking == that.isListUnpacking && isDictUnpacking == that.isDictUnpacking &&
+        return modifiers.equals(that.modifiers) && isListUnpacking == that.isListUnpacking && isDictUnpacking == that.isDictUnpacking &&
                 Objects.equals(type, that.type) && Objects.equals(name, that.name)
                 && Objects.equals(initial, that.initial);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), type, isListUnpacking, name, initial);
+        return Objects.hash(super.hashCode(), type, isListUnpacking, name, initial, modifiersHashCode());
     }
 
     public DeclarationArgument clone() {

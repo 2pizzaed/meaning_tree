@@ -10,7 +10,6 @@ import org.vstu.meaningtree.nodes.interfaces.NestedDeclaration;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public class FieldDeclaration extends VariableDeclaration implements NestedDeclaration<ClassDeclaration> {
     @NodeReference
@@ -47,19 +46,7 @@ public class FieldDeclaration extends VariableDeclaration implements NestedDecla
         this(type, List.of(), fields);
     }
 
-
     @Override
-    public boolean equals(Object o) {
-        if (!(o instanceof FieldDeclaration nodeInfos)) return false;
-        if (!super.equals(o)) return false;
-        return Objects.equals(modifiers, nodeInfos.modifiers);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(super.hashCode(), modifiersHashCode());
-    }
-
     public FieldDeclaration clone() {
         var clone = (FieldDeclaration) super.clone();
         clone.modifiers = List.copyOf(modifiers);

@@ -1779,6 +1779,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
         } else {
             argument = new DeclarationArgument(type, name, initial);
         }
+        if (json.has("modifiers")) argument.setModifiers(deserializeModifiers(json.getAsJsonArray("modifiers")));
         return restoreId(argument, json);
     }
 
@@ -1804,7 +1805,9 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
     private VariableDeclaration deserializeVariableDeclaration(JsonObject json) {
         Type varType = (Type) deserialize(json.getAsJsonObject("var_type"));
         List<VariableDeclarator> declarators = deserializeVariableDeclarators(json.getAsJsonArray("declarators"));
-        return new VariableDeclaration(varType, declarators);
+        VariableDeclaration declaration = new VariableDeclaration(varType, declarators);
+        if (json.has("modifiers")) declaration.setModifiers(deserializeModifiers(json.getAsJsonArray("modifiers")));
+        return declaration;
     }
 
     private void applyLoopMetadata(Loop loop, JsonObject json) {

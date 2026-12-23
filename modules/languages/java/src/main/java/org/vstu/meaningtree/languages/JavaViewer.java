@@ -715,6 +715,9 @@ public class JavaViewer extends LanguageViewer {
 
     private String toStringForEachLoop(ForEachLoop forEachLoop) {
         var type = toString(forEachLoop.getItem().getType());
+        if (forEachLoop.getItem().getModifiers().contains(DeclarationModifier.READONLY)) {
+            type = "final " + type;
+        }
         if (SemanticFeature.test(this, ForEachMultipleDeclaratorsFeature.class, forEachLoop)) {
             throw new UnsupportedViewingException("Java doesn't have multiple declarators in for-each loop");
         }
@@ -1290,6 +1293,9 @@ public class JavaViewer extends LanguageViewer {
     private String toStringDeclarationArgument(DeclarationArgument parameter) {
         var builder = new StringBuilder();
 
+        if (parameter.getModifiers().contains(DeclarationModifier.READONLY)) {
+            builder.append("final ");
+        }
         String type = toString(parameter.getElementType());
         builder.append(type);
 
@@ -1410,21 +1416,14 @@ public class JavaViewer extends LanguageViewer {
     private String toStringFieldDeclaration(FieldDeclaration decl) {
         StringBuilder builder = new StringBuilder();
 
-        // final константного поля печатает объявление по типу; модификатор FINAL при константном
-        // типе (дерево, собранное не разбором Java) дал бы его второй раз
-        List<DeclarationModifier> fieldModifiers = decl.getType() != null && decl.getType().isConst()
-                ? decl.getModifiers().stream().filter(modifier -> modifier != DeclarationModifier.FINAL).toList()
-                : decl.getModifiers();
-        String modifiers = toString(fieldModifiers);
+        String modifiers = toString(decl.getModifiers());
         builder.append(modifiers);
         // Добавляем пробел в конце, если есть хотя бы один модификатор
         if (!builder.isEmpty()) {
             builder.append(" ");
         }
 
-        VariableDeclaration variableDeclaration =
-                new VariableDeclaration(decl.getType(), decl.getDeclarators()).remap(decl);
-        builder.append(toStringVariableDeclaration(variableDeclaration, false));
+        builder.append(toStringVariableDeclaration(decl, false));
 
         return builder.toString();
     }
@@ -2025,7 +2024,7 @@ public class JavaViewer extends LanguageViewer {
                 && stmt.getDeclarators().length == 1
                 && stmt.getFirstDeclarator().getRValue() != null;
         String type = useVar ? "var" : toStringDeclarationType(declarationType);
-        if (declarationType.isConst()) {
+        if (declarationType.isConst() || stmt.getModifiers().contains(DeclarationModifier.READONLY)) {
             builder.append("final ");
         }
         builder

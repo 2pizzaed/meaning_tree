@@ -106,7 +106,7 @@ public class MethodDeclaration extends FunctionDeclaration implements NestedDecl
     }
 
     public boolean isConst() {
-        return modifiers.contains(DeclarationModifier.CONST_METHOD);
+        return modifiers.contains(DeclarationModifier.CONST);
     }
 
     public boolean isOverride() {

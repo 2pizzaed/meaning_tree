@@ -1025,7 +1025,7 @@ public class JSONSerializerTests {
     void cppConstMethodSurvivesJsonRoundTrip() {
         MeaningTree tree = new CppTranslator(CONFIG).getMeaningTree("""
                 struct A {
-                    int get() const { return 1; }
+                    virtual int get() const final { return 1; }
                     const int value() { return 2; }
                 };
                 """);
@@ -1033,13 +1033,8 @@ public class JSONSerializerTests {
         JsonObject json = new JsonSerializer().serialize(findMethodNode(tree, "get", "A"));
         MethodDeclaration restored = assertInstanceOf(MethodDeclaration.class, new JsonDeserializer().deserialize(json));
         assertTrue(restored.isConst());
-
-        JsonArray legacy = new JsonArray();
-        legacy.add("const");
-        json.add("modifiers", legacy);
-        MethodDeclaration old = assertInstanceOf(MethodDeclaration.class, new JsonDeserializer().deserialize(json));
-        assertFalse(old.isConst());
-        assertTrue(old.getModifiers().contains(DeclarationModifier.FINAL));
+        assertTrue(restored.getModifiers().contains(DeclarationModifier.FINAL));
+        assertTrue(json.getAsJsonArray("modifiers").contains(new com.google.gson.JsonPrimitive("const")));
     }
 
     @Test

@@ -1745,10 +1745,7 @@ public class JsonDeserializer implements Deserializer<JsonObject> {
     private List<DeclarationModifier> deserializeModifiers(JsonArray array) {
         List<DeclarationModifier> modifiers = new ArrayList<>();
         for (JsonElement elem : array) {
-            // "const" — прежнее имя модификатора final; JSON, записанный до переименования, читается
-            modifiers.add(elem.getAsString().equals("const")
-                    ? DeclarationModifier.FINAL
-                    : parseEnum(DeclarationModifier.class, elem.getAsString()));
+            modifiers.add(parseEnum(DeclarationModifier.class, elem.getAsString()));
         }
         return modifiers;
     }

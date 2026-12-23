@@ -823,7 +823,7 @@ public class CppParser extends LanguageParser {
         }
 
         if (hasConstQualifier(findDeclarator(declarator, "function_declarator"))) {
-            modifiers.add(DeclarationModifier.CONST_METHOD);
+            modifiers.add(DeclarationModifier.CONST);
         }
         return fromFunction(node).makeMethod(owner.getTypeNode(), modifiers);
     }
@@ -840,7 +840,7 @@ public class CppParser extends LanguageParser {
             modifiers.add(DeclarationModifier.VIRTUAL);
         }
         if (hasConstQualifier(functionDeclarator)) {
-            modifiers.add(DeclarationModifier.CONST_METHOD);
+            modifiers.add(DeclarationModifier.CONST);
         }
         if (hasVirtualSpecifier(functionDeclarator, "override")) {
             modifiers.add(DeclarationModifier.OVERRIDE);

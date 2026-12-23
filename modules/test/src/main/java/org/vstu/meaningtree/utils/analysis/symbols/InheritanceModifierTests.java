@@ -207,7 +207,7 @@ class InheritanceModifierTests {
     }
 
     @Test
-    void jsonWritesFinalAndStillReadsTheFormerConst() {
+    void jsonPreservesJavaFinalMethod() {
         MethodDeclaration method = methods(new JavaTranslator(CONFIG).getMeaningTree("""
                 class B {
                     public final int f(int x) { return x; }
@@ -218,11 +218,8 @@ class InheritanceModifierTests {
         assertTrue(contains(json.getAsJsonArray("modifiers"), "final"));
         assertFalse(contains(json.getAsJsonArray("modifiers"), "const"));
 
-        JsonArray legacy = new JsonArray();
-        legacy.add("public");
-        legacy.add("const");
-        json.add("modifiers", legacy);
         MethodDeclaration restored = (MethodDeclaration) new JsonDeserializer().deserialize(json);
+        assertFalse(restored.isConst());
         assertTrue(restored.getModifiers().contains(DeclarationModifier.FINAL));
     }
 

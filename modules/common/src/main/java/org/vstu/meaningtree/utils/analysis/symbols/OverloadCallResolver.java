@@ -14,6 +14,7 @@ import org.vstu.meaningtree.nodes.declarations.ObjectConstructorDeclaration;
 import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
+import org.vstu.meaningtree.nodes.definitions.MethodDefinition;
 import org.vstu.meaningtree.nodes.definitions.components.DefinitionArgument;
 import org.vstu.meaningtree.nodes.expressions.ParenthesizedExpression;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
@@ -121,8 +122,12 @@ public final class OverloadCallResolver {
         if (search.failure() != null) {
             return search.failure();
         }
+        boolean constReceiver = semantics.supportsConstMethods() && hasConstReceiver(info);
         List<FunctionDeclaration> applicable = new ArrayList<>();
         for (FunctionDeclaration declaration : search.methods()) {
+            if (constReceiver && isMutableMethod(declaration)) {
+                continue;
+            }
             if (mapArguments(call.getArguments(), declaration.getArguments()) != null) {
                 applicable.add(declaration);
             }
@@ -160,7 +165,9 @@ public final class OverloadCallResolver {
         List<FunctionDeclaration> exact = applicable.stream()
                 .filter(declaration -> allArgumentsMatch(call, argumentTypes, declaration, this::isExactMatch))
                 .toList();
-        if (exact.size() == 1) {
+        // У const-метода преимущество по аргументам может конкурировать с худшей привязкой объекта.
+        if (exact.size() == 1 && !(exact.getFirst() instanceof MethodDeclaration method && method.isConst()
+                && applicable.stream().anyMatch(OverloadCallResolver::isMutableMethod))) {
             return new CallResolution.Resolved(exact.getFirst());
         }
 
@@ -224,7 +231,11 @@ public final class OverloadCallResolver {
                 || rightTargets.size() != argumentTypes.size()) {
             return 0;
         }
-        boolean strictlyBetterSomewhere = false;
+        if (left instanceof MethodDeclaration method && method.isConst() && isMutableMethod(right)) {
+            return 1;
+        }
+        boolean strictlyBetterSomewhere = isMutableMethod(left)
+                && right instanceof MethodDeclaration method && method.isConst();
         for (int index = 0; index < argumentTypes.size(); index++) {
             int verdict = semantics.compareConversions(
                     argumentTypes.get(index), leftTargets.get(index), rightTargets.get(index),
@@ -298,6 +309,10 @@ public final class OverloadCallResolver {
         if (value instanceof SelfReference) {
             UserType owner = enclosingClassType(info);
             if (owner != null) {
+                if (inConstMethod(info)) {
+                    owner = (UserType) owner.freshClone();
+                    owner.setConst(true);
+                }
                 return semantics.selfArgumentType(owner, infer(value));
             }
         }
@@ -440,6 +455,24 @@ public final class OverloadCallResolver {
     private static UserType enclosingClassType(NodeInfo info) {
         ClassDefinition enclosing = nearestParent(info, ClassDefinition.class);
         return enclosing == null ? null : enclosing.getDeclaration().getTypeNode();
+    }
+
+    private static boolean isMutableMethod(FunctionDeclaration declaration) {
+        return declaration instanceof MethodDeclaration method && !(method instanceof ObjectConstructorDeclaration)
+                && !method.isConst() && !isStatic(method);
+    }
+
+    private static boolean inConstMethod(NodeInfo info) {
+        MethodDefinition method = nearestParent(info, MethodDefinition.class);
+        return method != null && method.getDeclaration().isConst();
+    }
+
+    private boolean hasConstReceiver(NodeInfo info) {
+        if (info.node() instanceof MethodCall call && !(call.getObject() instanceof SelfReference)
+                && !(call.getObject() instanceof SuperClassReference)) {
+            return receiverType(call.getObject()).isConst();
+        }
+        return inConstMethod(info);
     }
 
     private static boolean isStatic(FunctionDeclaration declaration) {

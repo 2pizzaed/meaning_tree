@@ -1022,6 +1022,27 @@ public class JSONSerializerTests {
     }
 
     @Test
+    void cppConstMethodSurvivesJsonRoundTrip() {
+        MeaningTree tree = new CppTranslator(CONFIG).getMeaningTree("""
+                struct A {
+                    int get() const { return 1; }
+                    const int value() { return 2; }
+                };
+                """);
+        assertFalse(findMethodNode(tree, "value", "A").isConst());
+        JsonObject json = new JsonSerializer().serialize(findMethodNode(tree, "get", "A"));
+        MethodDeclaration restored = assertInstanceOf(MethodDeclaration.class, new JsonDeserializer().deserialize(json));
+        assertTrue(restored.isConst());
+
+        JsonArray legacy = new JsonArray();
+        legacy.add("const");
+        json.add("modifiers", legacy);
+        MethodDeclaration old = assertInstanceOf(MethodDeclaration.class, new JsonDeserializer().deserialize(json));
+        assertFalse(old.isConst());
+        assertTrue(old.getModifiers().contains(DeclarationModifier.FINAL));
+    }
+
+    @Test
     void virtualInheritanceIsStoredOnIndividualParentEdges() {
         var translator = new CppTranslator(CONFIG);
         MeaningTree tree = translator.getMeaningTree("""

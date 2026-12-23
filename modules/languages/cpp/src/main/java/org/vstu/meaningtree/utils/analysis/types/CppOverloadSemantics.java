@@ -50,9 +50,16 @@ public final class CppOverloadSemantics implements OverloadSemantics {
     }
 
     @Override
+    public boolean supportsConstMethods() {
+        return true;
+    }
+
+    @Override
     public Type selfArgumentType(UserType owner, Type inferred) {
         // CppParser представляет имя B в параметре B* как Class даже для struct B.
-        return new PointerType(new Class(owner.getQualifiedName()));
+        Class target = new Class(owner.getQualifiedName());
+        target.setConst(owner.isConst());
+        return new PointerType(target);
     }
 
     @Override

@@ -67,6 +67,17 @@ class OverloadIndexerTests {
     }
 
     @Test
+    void cppConstMethodsHaveDistinctSignatures() {
+        ScopeTable scope = parse(new CppTranslator(), """
+                struct A {
+                    int get() { return 1; }
+                    int get() const { return 2; }
+                };
+                """);
+        assertEquals(2, single(groupsNamed(scope, "get")).declarations().size());
+    }
+
+    @Test
     void groupsCppFreeFunctions() {
         ScopeTable scope = parse(new CppTranslator(), """
                 int f(int a) { return a; }

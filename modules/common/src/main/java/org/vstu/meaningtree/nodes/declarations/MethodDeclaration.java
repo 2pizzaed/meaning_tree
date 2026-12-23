@@ -105,6 +105,10 @@ public class MethodDeclaration extends FunctionDeclaration implements NestedDecl
         this.overriddenFrom = List.copyOf(overriddenFrom);
     }
 
+    public boolean isConst() {
+        return modifiers.contains(DeclarationModifier.CONST_METHOD);
+    }
+
     public boolean isOverride() {
         return !overriddenFrom.isEmpty();
     }

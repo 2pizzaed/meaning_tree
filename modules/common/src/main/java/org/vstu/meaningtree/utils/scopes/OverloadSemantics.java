@@ -44,6 +44,10 @@ public interface OverloadSemantics {
      */
     boolean allowsOverloading();
 
+    default boolean supportsConstMethods() {
+        return false;
+    }
+
     /** Тип ссылки на текущий объект при передаче в качестве аргумента. */
     default Type selfArgumentType(UserType owner, Type inferred) {
         return inferred;

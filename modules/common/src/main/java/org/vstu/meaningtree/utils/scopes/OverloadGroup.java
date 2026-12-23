@@ -91,7 +91,7 @@ public final class OverloadGroup implements Serializable {
         return false;
     }
 
-    /** Типы параметров декларации — сигнатура в том виде, в каком её различает группа. */
+    /** Типы явных параметров без квалификаторов самого метода. */
     @NotNull
     public static List<Type> signatureOf(@NotNull FunctionDeclaration declaration) {
         return declaration.getArguments().stream().map(DeclarationArgument::getType).toList();

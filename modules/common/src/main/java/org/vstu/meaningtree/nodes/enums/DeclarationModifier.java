@@ -13,6 +13,8 @@ public enum DeclarationModifier {
      */
     FINAL,
     STATIC,
+    /** C++: const после параметров метода. Имя CONST в старом JSON означало FINAL. */
+    CONST_METHOD,
     /**
      * Метод объявлен переопределяющим в исходном коде: {@code @Override} в Java, {@code override}
      * в C++. Это запись автора, а не результат анализа: какой метод переопределён, говорит

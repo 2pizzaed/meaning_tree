@@ -140,6 +140,10 @@ public final class OverloadIndexer {
 
         List<Type> signature = semantics.signatureOf(declaration);
         for (FunctionDeclaration existing : group) {
+            if (existing instanceof MethodDeclaration first && declaration instanceof MethodDeclaration second
+                    && first.isConst() != second.isConst()) {
+                continue;
+            }
             if (semantics.signatureOf(existing).equals(signature)) {
                 return;
             }

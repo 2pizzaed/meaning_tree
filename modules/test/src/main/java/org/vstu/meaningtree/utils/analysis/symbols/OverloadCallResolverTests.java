@@ -436,6 +436,83 @@ class OverloadCallResolverTests {
     }
 
     @Test
+    void cppConstReceiverSelectsMethodAndPreservesOverrides() {
+        CppTranslator translator = new CppTranslator();
+        MeaningTree tree = parse(translator, """
+                struct A { virtual int get() const = 0; };
+                struct B : A {
+                    int get() const override { return 1; }
+                    int get() { return 2; }
+                    void change() {}
+                };
+                void use(B& b, const B& c, const B* p) {
+                    b.get();
+                    c.get();
+                    p->get();
+                    c.change();
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "get");
+        MethodDeclaration mutable = (MethodDeclaration) resolved(calls.get(0));
+        MethodDeclaration constant = (MethodDeclaration) resolved(calls.get(1));
+        assertFalse(mutable.isOverride());
+        assertTrue(constant.isOverride());
+        assertSame(constant, resolved(calls.get(2)));
+        assertNull(callsNamed(tree, "change").getFirst().getResolvedDeclaration());
+        String code = translator.getCode(tree);
+        assertTrue(code.contains("get() const = 0"), code);
+        assertTrue(code.contains("get() const override"), code);
+    }
+
+    @Test
+    void cppConstPreferenceCompetesWithArgumentConversions() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct B {
+                    int f(int x) const { return 1; }
+                    int f(double x) { return 2; }
+                    int g() const { return 3; }
+                    int g() { return 4; }
+                };
+                void use(B b, const B c) {
+                    b.f(1);
+                    c.f(1);
+                    b.g();
+                    c.g();
+                }
+                """);
+
+        List<Callable> calls = callsNamed(tree, "f");
+        assertNull(calls.get(0).getResolvedDeclaration());
+        assertTrue(((MethodDeclaration) resolved(calls.get(1))).isConst());
+        List<Callable> getters = callsNamed(tree, "g");
+        assertFalse(((MethodDeclaration) resolved(getters.get(0))).isConst());
+        assertTrue(((MethodDeclaration) resolved(getters.get(1))).isConst());
+    }
+
+    @Test
+    void cppConstMethodQualifiesImplicitReceiverAndThisArgument() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct B {
+                    int get() { return 1; }
+                    int get() const { return 2; }
+                    int f(B* p) const { return 3; }
+                    int f(const B* p) const { return 4; }
+                    int run() const { return get() + this->get() + f(this); }
+                };
+                """);
+
+        List<Callable> calls = callsNamed(tree, "get");
+        assertEquals(2, calls.size());
+        for (Callable call : calls) {
+            assertTrue(((MethodDeclaration) resolved(call)).isConst());
+        }
+        PointerType parameter = (PointerType) resolved(callsNamed(tree, "f").getFirst())
+                .getArguments().getFirst().getType();
+        assertTrue(parameter.getTargetType().isConst());
+    }
+
+    @Test
     void cppResolvesThisAsPointerToEnclosingClass() {
         MeaningTree tree = parse(new CppTranslator(), """
                 struct A {};

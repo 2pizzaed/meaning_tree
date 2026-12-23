@@ -713,6 +713,9 @@ public class CppViewer extends LanguageViewer {
             builder.append("virtual ");
         }
         builder.append(toStringFunctionDeclaration(declaration));
+        if (declaration.isConst()) {
+            builder.append(" const");
+        }
         if (declaration.getModifiers().contains(DeclarationModifier.OVERRIDE)) {
             builder.append(" override");
         }

@@ -209,7 +209,7 @@ public final class OverrideResolver {
     private enum SignatureMatch { EXACT, APPROXIMATE, NONE }
 
     private SignatureMatch signatureMatch(MethodDeclaration method, MethodDeclaration candidate) {
-        if (!method.getName().equals(candidate.getName())) {
+        if (!method.getName().equals(candidate.getName()) || method.isConst() != candidate.isConst()) {
             return SignatureMatch.NONE;
         }
         if (overridesByNameOnly) {

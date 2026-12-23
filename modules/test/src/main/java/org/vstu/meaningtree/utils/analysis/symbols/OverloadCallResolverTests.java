@@ -435,6 +435,26 @@ class OverloadCallResolverTests {
         assertTrue(forConstant.getTargetType().isConst());
     }
 
+    @Test
+    void cppResolvesThisAsPointerToEnclosingClass() {
+        MeaningTree tree = parse(new CppTranslator(), """
+                struct A {};
+                int f(A value) { return 1; }
+                int f(A* value) { return 2; }
+                struct B : A {
+                    int g(B* value) { return 3; }
+                    int g(A* value) { return 4; }
+                    int run() { return f(this) + this->g((this)); }
+                };
+                """);
+
+        assertInstanceOf(PointerType.class, resolved(callsNamed(tree, "f").getFirst())
+                .getArguments().getFirst().getType());
+        PointerType parameter = assertInstanceOf(PointerType.class, resolved(methodCallsNamed(tree, "g").getFirst())
+                .getArguments().getFirst().getType());
+        assertEquals("B", ((UserType) parameter.getTargetType()).getName().toString());
+    }
+
     /** C++: указатель на ближний базовый класс лучше указателя на дальний. */
     @Test
     void cppPrefersPointerToTheClosestBase() {

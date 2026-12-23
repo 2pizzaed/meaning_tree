@@ -44,6 +44,11 @@ public interface OverloadSemantics {
      */
     boolean allowsOverloading();
 
+    /** Тип ссылки на текущий объект при передаче в качестве аргумента. */
+    default Type selfArgumentType(UserType owner, Type inferred) {
+        return inferred;
+    }
+
     /**
      * Скрывает ли член класса одноимённые члены предков при вызове по имени.
      * <p>

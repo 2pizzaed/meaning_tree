@@ -15,6 +15,7 @@ import org.vstu.meaningtree.nodes.declarations.VariableDeclaration;
 import org.vstu.meaningtree.nodes.declarations.components.DeclarationArgument;
 import org.vstu.meaningtree.nodes.definitions.ClassDefinition;
 import org.vstu.meaningtree.nodes.definitions.components.DefinitionArgument;
+import org.vstu.meaningtree.nodes.expressions.ParenthesizedExpression;
 import org.vstu.meaningtree.nodes.expressions.calls.ConstructorCall;
 import org.vstu.meaningtree.nodes.expressions.calls.FunctionCall;
 import org.vstu.meaningtree.nodes.expressions.calls.MethodCall;
@@ -126,7 +127,7 @@ public final class OverloadCallResolver {
                 applicable.add(declaration);
             }
         }
-        CallResolution result = narrow(call, applicable);
+        CallResolution result = narrow(info, call, applicable);
         if (result.declaration() != null && call instanceof MethodCall method && method.getQualifier() != null
                 && !semantics.isQualifiedTargetValid(result.declaration())) {
             return CallResolution.Unresolved.UNKNOWN;
@@ -148,12 +149,12 @@ public final class OverloadCallResolver {
      * единственный кандидат, у которого не удалось вывести тип аргумента, был бы отвергнут, и
      * заведомо верная связь потерялась бы из-за неполноты вывода типов.
      */
-    private CallResolution narrow(Callable call, List<FunctionDeclaration> applicable) {
+    private CallResolution narrow(NodeInfo info, Callable call, List<FunctionDeclaration> applicable) {
         if (applicable.size() <= 1) {
             return applicable.isEmpty() ? CallResolution.Unresolved.UNKNOWN : new CallResolution.Resolved(applicable.getFirst());
         }
 
-        List<Type> argumentTypes = call.getArguments().stream().map(this::argumentType).toList();
+        List<Type> argumentTypes = call.getArguments().stream().map(arg -> argumentType(info, arg)).toList();
         if (argumentTypes.stream().anyMatch(UnknownType.class::isInstance)) return CallResolution.Unresolved.UNKNOWN;
 
         List<FunctionDeclaration> exact = applicable.stream()
@@ -289,8 +290,18 @@ public final class OverloadCallResolver {
                 : argument;
     }
 
-    private Type argumentType(Expression argument) {
-        return infer(argumentValue(argument));
+    private Type argumentType(NodeInfo info, Expression argument) {
+        Expression value = argumentValue(argument);
+        while (value instanceof ParenthesizedExpression parens) {
+            value = parens.getExpression();
+        }
+        if (value instanceof SelfReference) {
+            UserType owner = enclosingClassType(info);
+            if (owner != null) {
+                return semantics.selfArgumentType(owner, infer(value));
+            }
+        }
+        return infer(value);
     }
 
     /** Типы параметров выбранной декларации в порядке аргументов вызова. */

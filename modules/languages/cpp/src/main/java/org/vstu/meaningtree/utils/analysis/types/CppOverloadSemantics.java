@@ -12,6 +12,7 @@ import org.vstu.meaningtree.nodes.types.builtin.IntType;
 import org.vstu.meaningtree.nodes.types.builtin.NumericType;
 import org.vstu.meaningtree.nodes.types.builtin.PointerType;
 import org.vstu.meaningtree.nodes.types.builtin.ReferenceType;
+import org.vstu.meaningtree.nodes.types.user.Class;
 import org.vstu.meaningtree.utils.analysis.types.conversion.TypeConversionSemantics;
 import org.vstu.meaningtree.utils.scopes.OverloadSemantics;
 import org.vstu.meaningtree.utils.scopes.MethodSearchResult;
@@ -46,6 +47,12 @@ public final class CppOverloadSemantics implements OverloadSemantics {
     @Override
     public boolean allowsOverloading() {
         return true;
+    }
+
+    @Override
+    public Type selfArgumentType(UserType owner, Type inferred) {
+        // CppParser представляет имя B в параметре B* как Class даже для struct B.
+        return new PointerType(new Class(owner.getQualifiedName()));
     }
 
     @Override
